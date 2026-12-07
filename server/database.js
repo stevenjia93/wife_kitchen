@@ -434,7 +434,58 @@ function serviceError(message, statusCode) {
   return error;
 }
 
+async function addOrderNotifyCredit({ householdId, userId }) {
+  const result = await getPool().query(
+    `insert into household_notify_subscriptions (household_id, user_id, credits)
+     values ($1, $2, 1)
+     on conflict (household_id, user_id) do update
+       set credits = least(household_notify_subscriptions.credits + 1, 50),
+           updated_at = now()
+     returning credits`,
+    [householdId, userId]
+  );
+  return result.rows[0].credits;
+}
+
+async function loadOrderNotifyCredits({ householdId, userId }) {
+  const result = await getPool().query(
+    `select credits from household_notify_subscriptions where household_id = $1 and user_id = $2`,
+    [householdId, userId]
+  );
+  return result.rows[0]?.credits || 0;
+}
+
+/** Spends one credit for every other member who has one and returns who to message. */
+async function takeOrderNotifyRecipients({ householdId, excludeUserId }) {
+  const result = await getPool().query(
+    `update household_notify_subscriptions as subs
+     set credits = subs.credits - 1, updated_at = now()
+     from users, household_members
+     where subs.household_id = $1
+       and subs.user_id <> $2
+       and subs.credits > 0
+       and users.id = subs.user_id
+       and household_members.household_id = subs.household_id
+       and household_members.user_id = subs.user_id
+     returning subs.user_id, users.wechat_openid`,
+    [householdId, excludeUserId]
+  );
+  return result.rows.map((row) => ({ userId: row.user_id, openid: row.wechat_openid }));
+}
+
+async function countOtherHouseholdMembers({ householdId, excludeUserId }) {
+  const result = await getPool().query(
+    `select count(*)::int as count from household_members where household_id = $1 and user_id <> $2`,
+    [householdId, excludeUserId]
+  );
+  return result.rows[0].count;
+}
+
 module.exports = {
+  addOrderNotifyCredit,
+  countOtherHouseholdMembers,
+  loadOrderNotifyCredits,
+  takeOrderNotifyRecipients,
   checkConnection,
   claimLegacyHousehold,
   connectionOptions,

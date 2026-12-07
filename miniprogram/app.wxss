@@ -1,11 +1,25 @@
+/* 青花瓷碗：冷白底、钴蓝做唯一的操作色，蛋黄只留给「许愿」。 */
 page {
+  --bg: #f4f7fc;
+  --surface: #ffffff;
+  --surface-2: #e8edf7;
+  --rule: #d8dee9;
+  --ink: #171f30;
+  --ink-soft: #586172;
+  --brand: #204daf;
+  --brand-soft: #dfecff;
+  --yolk: #fbc95f;
+  --yolk-soft: #fef1d0;
+  --yolk-ink: #7e4f04;
+  --danger: #b6341f;
+  --radius: 24rpx;
+
   min-height: 100%;
-  background:
-    radial-gradient(circle at 12% 0%, rgba(236, 203, 149, 0.26), transparent 34%),
-    radial-gradient(circle at 86% 10%, rgba(130, 184, 143, 0.22), transparent 34%),
-    linear-gradient(145deg, #f3f0e6 0%, #e7efe8 48%, #f4dfe2 100%);
-  color: #171917;
+  background: var(--bg);
+  color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.5;
 }
 
 button {
@@ -13,7 +27,27 @@ button {
   margin: 0;
   padding: 0;
   background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
   line-height: 1.2;
+  text-align: inherit;
+  border-radius: 0;
+}
+
+/* style v2 gives non-mini buttons a fixed 184px width via button:not([size=mini]); size them by layout instead. */
+button:not([size=mini]) {
+  width: auto;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+button.button {
+  width: 100%;
+}
+
+button.button.compact {
+  width: auto;
 }
 
 button::after {
@@ -23,73 +57,148 @@ button::after {
 .page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 24rpx 20rpx 48rpx;
+  padding: 16rpx 32rpx 48rpx;
 }
 
-.panel {
-  overflow: hidden;
-  border: 1rpx solid rgba(22, 24, 23, 0.12);
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.52);
-  box-shadow: 0 26rpx 70rpx rgba(74, 61, 42, 0.12);
+.icon {
+  width: 44rpx;
+  height: 44rpx;
+  flex: none;
 }
 
+.icon.small {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.icon.tiny {
+  width: 26rpx;
+  height: 26rpx;
+}
+
+/* 按钮：实心钴蓝 = 这一步就办了；浅蓝 = 主要入口；灰 = 次要；蛋黄 = 许愿。 */
 .button {
   display: flex;
   box-sizing: border-box;
-  min-height: 76rpx;
+  min-height: 88rpx;
   align-items: center;
   justify-content: center;
-  border: 1rpx solid rgba(22, 24, 23, 0.12);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.72);
-  color: #171917;
+  gap: 10rpx;
+  border: 0;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+  color: var(--ink);
   font-size: 28rpx;
-  font-weight: 800;
-}
-
-.button.primary {
-  border-color: rgba(195, 132, 64, 0.38);
-  background: linear-gradient(135deg, #efd7a7, #c69255);
-}
-
-.button.dark {
-  background: #171917;
-  color: #fff;
-}
-
-.button.ghost {
-  background: rgba(255, 255, 255, 0.42);
-  color: #6b716b;
-}
-
-.button.warn {
-  border-color: rgba(227, 90, 70, 0.32);
-  color: #d84a2b;
-}
-
-.muted {
-  color: #6d756e;
-}
-
-.empty {
-  border: 1rpx dashed rgba(22, 24, 23, 0.14);
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.34);
-  color: #6d756e;
-  font-size: 26rpx;
-  line-height: 1.5;
-  padding: 28rpx;
+  font-weight: 600;
+  width: 100%;
+  padding: 0 32rpx;
   text-align: center;
 }
 
-.pill {
+.button.primary {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.button.tonal {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.button.wish {
+  background: var(--yolk);
+  color: var(--ink);
+}
+
+.button.ghost {
+  box-shadow: inset 0 0 0 2rpx var(--rule);
+  background: transparent;
+}
+
+.button[disabled] {
+  box-shadow: none !important;
+  background: var(--surface-2) !important;
+  color: var(--ink-soft) !important;
+}
+
+.button.compact {
+  width: auto;
+  min-height: 72rpx;
+  padding: 0 26rpx;
+  font-size: 26rpx;
+}
+
+.text-link {
   display: inline-flex;
   align-items: center;
-  border-radius: 999rpx;
-  background: rgba(37, 111, 83, 0.1);
-  color: #47735a;
+  gap: 6rpx;
+  min-height: 80rpx;
+  color: var(--brand);
+  font-size: 26rpx;
+  font-weight: 500;
+}
+
+.text-link[disabled] {
+  color: var(--ink-soft);
+}
+
+.input-placeholder {
+  color: var(--ink-soft);
+}
+
+.muted,
+.subtitle {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* 数量徽标：标题旁边的「3」，替代一整句「一共 3 道」。 */
+.count-badge {
+  display: inline-flex;
+  min-width: 40rpx;
+  height: 40rpx;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12rpx;
+  border-radius: 20rpx;
+  background: var(--surface-2);
+  color: var(--ink-soft);
   font-size: 22rpx;
-  font-weight: 800;
-  padding: 8rpx 14rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 一行小图标加短数据，比如「20 分钟 · 6 样」，取代整串原料文字。 */
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4rpx 18rpx;
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.note-line {
+  color: var(--ink-soft);
+  font-size: 26rpx;
+  line-height: 1.6;
+  padding: 18rpx 0;
 }

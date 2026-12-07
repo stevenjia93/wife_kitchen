@@ -33,7 +33,7 @@ test("direct image request sends the temporary file as binary data", async () =>
     assert.equal(requestOptions.header["content-type"], "application/octet-stream");
     assert.equal(requestOptions.data.byteLength, 3);
     assert.match(requestOptions.url, /householdId=household-1/);
-    assert.match(requestOptions.url, /clientBuild=1\.2\.22/);
+    assert.match(requestOptions.url, /clientBuild=1\.3\.1/);
     assert.equal(result.analysis.totalCalories, 123);
   } finally {
     delete require.cache[require.resolve(apiPath)];
@@ -93,7 +93,7 @@ test("re-upload replaces the current photo and auto-generates a share image afte
   assert.match(source, /shareTaskId:\s*payload\.shareTaskId/);
   assert.match(source, /await this\.generateMealSharePhoto\(photoId, \{ image, analysis: payload\.analysis, quiet: true, dateKey \}\)/);
   assert.match(source, /async generateSharePhoto\(event\) \{\s*this\.generateMealSharePhoto/);
-  assert.match(template, /整桌照片热量识别/);
+  assert.match(template, /饭后拍一张/);
   assert.match(template, /\{\{item\.totalCalories\}\}/);
   assert.match(template, /\{\{item\.calories\}\} kcal/);
   assert.doesNotMatch(source, /MAX_DAILY_PHOTO_ANALYSIS_ATTEMPTS|今天的 3 次照片识别已用完/);
@@ -194,7 +194,7 @@ test("menu management keeps image, copy and delete action in one row without a s
   assert.doesNotMatch(template, /查看来源|managed-source-btn/);
   assert.match(styles, /\.managed-dish \{[\s\S]*align-items: center/);
   assert.match(styles, /\.managed-ingredients \{[\s\S]*white-space: nowrap/);
-  assert.match(styles, /\.delete-menu-btn \{[\s\S]*width: 56rpx[\s\S]*height: 56rpx/);
+  assert.match(styles, /\.delete-menu-btn \{[\s\S]*width: 88rpx[\s\S]*height: 88rpx/);
 });
 
 test("meal defaults stay behind settings and dish meal tags use fixed square controls", () => {
@@ -208,7 +208,7 @@ test("meal defaults stay behind settings and dish meal tags use fixed square con
   assert.match(template, /\{\{item\.shortLabel\}\}/);
   assert.doesNotMatch(template, /meal-preference-row|适合餐次|可多选，仅用于点菜时筛选/);
   assert.match(source, /openMealSettings\(\) \{\s*this\.setData\(\{ mealSettingsOpen: true \}\)/);
-  assert.match(styles, /\.meal-square \{[\s\S]*width: 52rpx[\s\S]*max-width: 52rpx[\s\S]*height: 52rpx/);
+  assert.match(styles, /\.meal-square \{[\s\S]*width: 72rpx[\s\S]*max-width: 72rpx[\s\S]*height: 72rpx/);
 });
 
 test("calendar uses six explicit seven-column rows instead of wrapping native buttons", () => {
@@ -229,7 +229,7 @@ test("household banner supports a shared user-selected cover", () => {
   const styles = fs.readFileSync(path.join(projectRoot, "miniprogram/pages/home/index.wxss"), "utf8");
   const privacy = fs.readFileSync(path.join(projectRoot, "miniprogram/privacy-notice.txt"), "utf8");
 
-  assert.match(template, /class="topbar panel \{\{householdId \? 'family-hero' : ''\}\}"/);
+  assert.match(template, /class="topbar panel \{\{householdId \? 'family-hero' : ''\}\}/);
   assert.match(template, /class="family-cover"[^>]*src="\{\{householdCover\}\}"/);
   assert.match(template, /bindtap="changeHouseholdCover"/);
   assert.match(source, /changeHouseholdCover\(\)/);

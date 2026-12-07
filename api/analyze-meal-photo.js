@@ -6,6 +6,16 @@ const DEFAULT_VISION_MODEL = "qwen3-vl-plus";
 const DEFAULT_IMAGE_MODEL = "qwen-image-3.0";
 const SHARE_IMAGE_WIDTH = 1024;
 const SHARE_IMAGE_HEIGHT = 1280;
+const SHARE_CLUTTER_CELL = 16;
+const SHARE_FOOD_CLUTTER = 0.35;
+const SHARE_BUBBLE_HALF_HEIGHT = 62;
+// Title block and corner doodles drawn by buildShareOverlaySvg; notes stay clear of them.
+const SHARE_RESERVED_RECTS = [
+  { left: 560, top: 20, right: 1004, bottom: 175 },
+  { left: 44, top: 70, right: 132, bottom: 145 },
+  { left: 50, top: 1140, right: 130, bottom: 1230 },
+  { left: 820, top: 1170, right: 940, bottom: 1215 }
+];
 const defaultDatabase = require("../server/database");
 const defaultAuth = require("../server/auth");
 
@@ -351,16 +361,20 @@ function boxPositionText(box = {}) {
 
 async function composeShareCard(imageBuffer, analysis) {
   const sharp = require("sharp");
-  const svg = buildShareOverlaySvg(analysis);
-  return sharp(imageBuffer)
+  const { data, info } = await sharp(imageBuffer)
     .rotate()
     .resize(SHARE_IMAGE_WIDTH, SHARE_IMAGE_HEIGHT, { fit: "cover" })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const svg = buildShareOverlaySvg(analysis, measureShareClutter(data, info));
+  return sharp(data, { raw: info })
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
     .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
     .toBuffer();
 }
 
-function buildShareOverlaySvg(analysis) {
+function buildShareOverlaySvg(analysis, clutter) {
   const items = (analysis.items || [])
     .filter((item) => {
       const box = normalizeBox(item.bbox);
@@ -368,32 +382,24 @@ function buildShareOverlaySvg(analysis) {
     })
     .slice(0, 3)
     .sort((a, b) => normalizeBox(a.bbox).y - normalizeBox(b.bbox).y);
-  const lastBubbleY = { left: 180, right: 180 };
+  const foodRects = items.map((item) => boxToRect(normalizeBox(item.bbox)));
+  const takenRects = [];
   const bubbles = items
     .map((item, index) => {
-      const box = normalizeBox(item.bbox);
-      const targetX = clampInt((box.x + box.width / 2) * SHARE_IMAGE_WIDTH, 60, SHARE_IMAGE_WIDTH - 60);
-      const targetY = clampInt(
-        (box.y + Math.min(box.height * 0.34, 0.2)) * SHARE_IMAGE_HEIGHT,
-        300,
-        SHARE_IMAGE_HEIGHT - 100
-      );
       const shortLabel = shareLabel(item.label);
       const bubbleWidth = clampInt(210 + shortLabel.length * 14, 270, 330);
-      const bubbleOnLeft = targetX === SHARE_IMAGE_WIDTH / 2 ? index % 2 === 0 : targetX < SHARE_IMAGE_WIDTH / 2;
-      const horizontalDirection = bubbleOnLeft ? 1 : -1;
-      const bubbleCenterX = bubbleOnLeft ? bubbleWidth / 2 + 38 : SHARE_IMAGE_WIDTH - bubbleWidth / 2 - 38;
-      const sideKey = bubbleOnLeft ? "left" : "right";
-      const preferredBubbleY = clampInt(targetY, 245, SHARE_IMAGE_HEIGHT - 125);
-      const bubbleCenterY = clampInt(Math.max(preferredBubbleY, lastBubbleY[sideKey] + 155), 245, SHARE_IMAGE_HEIGHT - 125);
-      lastBubbleY[sideKey] = bubbleCenterY;
+      const spot = placeShareBubble({ halfWidth: bubbleWidth / 2, food: foodRects[index], foodRects, takenRects, clutter });
+      takenRects.push(expandRect(spot.rect, 18));
+      const bubbleCenterX = spot.centerX;
+      const bubbleCenterY = spot.centerY;
+      const arrow = shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth: bubbleWidth / 2, food: foodRects[index], clutter, bend: index % 2 === 0 ? 1 : -1 });
       const x = bubbleCenterX - bubbleWidth / 2;
       const y = bubbleCenterY - 55;
       const rotation = [-2, 1.5, -1, 2, -1.5, 1][index];
       const label = escapeXml(shortLabel);
       const diaryNote = escapeXml(shareDiaryNote(item.label, index));
       return `
-        <path class="doodle-arrow" d="M ${bubbleCenterX - horizontalDirection * (bubbleWidth * 0.36)} ${bubbleCenterY + 23} C ${bubbleCenterX - horizontalDirection * (bubbleWidth * 0.48)} ${bubbleCenterY + 38}, ${targetX + horizontalDirection * 24} ${targetY - 18}, ${targetX} ${targetY}" marker-end="url(#arrowhead)"/>
+        <path class="doodle-arrow" d="${arrow}" marker-end="url(#arrowhead)"/>
         <g class="note-cloud" transform="rotate(${rotation} ${bubbleCenterX} ${bubbleCenterY})">
           <path d="M ${x + 28} ${y + 10} C ${x + 10} ${y - 2}, ${x - 3} ${y + 17}, ${x + 11} ${y + 34} C ${x - 8} ${y + 45}, ${x + 1} ${y + 73}, ${x + 22} ${y + 76} C ${x + 19} ${y + 98}, ${x + 44} ${y + 112}, ${x + 64} ${y + 101} C ${x + bubbleWidth * 0.35} ${y + 116}, ${x + bubbleWidth * 0.48} ${y + 108}, ${x + bubbleWidth * 0.55} ${y + 99} C ${x + bubbleWidth * 0.72} ${y + 113}, ${x + bubbleWidth - 35} ${y + 103}, ${x + bubbleWidth - 37} ${y + 87} C ${x + bubbleWidth - 6} ${y + 87}, ${x + bubbleWidth + 5} ${y + 60}, ${x + bubbleWidth - 12} ${y + 45} C ${x + bubbleWidth + 2} ${y + 20}, ${x + bubbleWidth - 21} ${y + 2}, ${x + bubbleWidth - 42} ${y + 12} C ${x + bubbleWidth * 0.76} ${y - 4}, ${x + bubbleWidth * 0.62} ${y + 3}, ${x + bubbleWidth * 0.55} ${y + 13} C ${x + bubbleWidth * 0.38} ${y - 4}, ${x + bubbleWidth * 0.22} ${y + 2}, ${x + 28} ${y + 10} Z"/>
           <text x="${bubbleCenterX}" y="${bubbleCenterY - 20}" class="item-label">${label}</text>
@@ -433,6 +439,145 @@ function buildShareOverlaySvg(analysis) {
       <path class="accent-pink" d="M 838 1196 q 15-18 30 0 t 30 0 t 30 0"/>
     </g>
   </svg>`;
+}
+
+/**
+ * Scores how busy each cell of the share photo is (colour plus edge texture)
+ * as a summed-area table. Food is saturated and textured, while plain table,
+ * cloth and plate rims score near zero, so labels can be put in blank space
+ * even when the image model reframed the photo and the analysis boxes drift.
+ */
+function measureShareClutter(pixels, info) {
+  const { width, height, channels } = info;
+  const columns = Math.ceil(width / SHARE_CLUTTER_CELL);
+  const rows = Math.ceil(height / SHARE_CLUTTER_CELL);
+  const cells = new Float64Array(columns * rows);
+  const luminance = (offset) => 0.299 * pixels[offset] + 0.587 * pixels[offset + 1] + 0.114 * pixels[offset + 2];
+  for (let y = 0; y < height - 1; y += 1) {
+    for (let x = 0; x < width - 1; x += 1) {
+      const offset = (y * width + x) * channels;
+      const red = pixels[offset];
+      const green = pixels[offset + 1];
+      const blue = pixels[offset + 2];
+      const chroma = Math.max(red, green, blue) - Math.min(red, green, blue);
+      const light = luminance(offset);
+      const edge = Math.abs(light - luminance(offset + channels)) + Math.abs(light - luminance(offset + width * channels));
+      cells[Math.floor(y / SHARE_CLUTTER_CELL) * columns + Math.floor(x / SHARE_CLUTTER_CELL)] +=
+        (chroma + edge * 2) / 255 / SHARE_CLUTTER_CELL ** 2;
+    }
+  }
+  const stride = columns + 1;
+  const integral = new Float64Array(stride * (rows + 1));
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      integral[(row + 1) * stride + column + 1] =
+        cells[row * columns + column] +
+        integral[row * stride + column + 1] +
+        integral[(row + 1) * stride + column] -
+        integral[row * stride + column];
+    }
+  }
+  return { columns, rows, integral };
+}
+
+function meanClutter(clutter, rect) {
+  const left = clampInt(Math.floor(rect.left / SHARE_CLUTTER_CELL), 0, clutter.columns - 1);
+  const top = clampInt(Math.floor(rect.top / SHARE_CLUTTER_CELL), 0, clutter.rows - 1);
+  const right = clampInt(Math.ceil(rect.right / SHARE_CLUTTER_CELL), left + 1, clutter.columns);
+  const bottom = clampInt(Math.ceil(rect.bottom / SHARE_CLUTTER_CELL), top + 1, clutter.rows);
+  const stride = clutter.columns + 1;
+  const sum =
+    clutter.integral[bottom * stride + right] -
+    clutter.integral[top * stride + right] -
+    clutter.integral[bottom * stride + left] +
+    clutter.integral[top * stride + left];
+  return sum / ((right - left) * (bottom - top));
+}
+
+/**
+ * Picks the emptiest spot close to a dish for its note, like a hand-written
+ * label in the table's blank space: low photo clutter, outside every dish box,
+ * clear of the title, corner doodles and earlier notes.
+ */
+function placeShareBubble({ halfWidth, food, foodRects, takenRects, clutter }) {
+  const blockedRects = [...SHARE_RESERVED_RECTS, ...takenRects];
+  let best = null;
+  for (let centerY = SHARE_BUBBLE_HALF_HEIGHT + 24; centerY <= SHARE_IMAGE_HEIGHT - SHARE_BUBBLE_HALF_HEIGHT - 24; centerY += 16) {
+    for (let centerX = halfWidth + 24; centerX <= SHARE_IMAGE_WIDTH - halfWidth - 24; centerX += 16) {
+      const rect = {
+        left: centerX - halfWidth,
+        top: centerY - SHARE_BUBBLE_HALF_HEIGHT,
+        right: centerX + halfWidth,
+        bottom: centerY + SHARE_BUBBLE_HALF_HEIGHT
+      };
+      if (blockedRects.some((blocked) => rectOverlapArea(rect, blocked) > 0)) continue;
+      const foodOverlap = foodRects.reduce((sum, other) => sum + rectOverlapArea(rect, other), 0) / rectArea(rect);
+      const gap = Math.hypot(
+        Math.max(0, food.left - rect.right, rect.left - food.right),
+        Math.max(0, food.top - rect.bottom, rect.top - food.bottom)
+      );
+      const score = meanClutter(clutter, rect) + foodOverlap * 0.5 + gap / 1600;
+      if (!best || score < best.score) best = { centerX, centerY, rect, score };
+    }
+  }
+  if (!best) throw new Error("分享图没有空白位置放置菜品标注");
+  return best;
+}
+
+/**
+ * Draws the dashed leader from the note's cloud edge towards the dish centre
+ * and stops where the photo turns busy, so the arrow tip lands on the real
+ * dish edge instead of crossing the food.
+ */
+function shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth, food, clutter, bend }) {
+  const foodX = (food.left + food.right) / 2;
+  const foodY = (food.top + food.bottom) / 2;
+  const deltaX = foodX - bubbleCenterX;
+  const deltaY = foodY - bubbleCenterY;
+  const length = Math.hypot(deltaX, deltaY) || 1;
+  const unitX = deltaX / length;
+  const unitY = deltaY / length;
+  const edgeDistance =
+    (halfWidth * 55) / Math.hypot(55 * unitX, halfWidth * unitY) + 10;
+  const startX = bubbleCenterX + unitX * edgeDistance;
+  const startY = bubbleCenterY + unitY * edgeDistance;
+  let tipDistance = edgeDistance + 40;
+  while (tipDistance < length) {
+    const pointX = bubbleCenterX + unitX * tipDistance;
+    const pointY = bubbleCenterY + unitY * tipDistance;
+    const probe = { left: pointX - 16, top: pointY - 16, right: pointX + 16, bottom: pointY + 16 };
+    if (meanClutter(clutter, probe) > SHARE_FOOD_CLUTTER) break;
+    tipDistance += 8;
+  }
+  const endX = bubbleCenterX + unitX * Math.min(tipDistance, length);
+  const endY = bubbleCenterY + unitY * Math.min(tipDistance, length);
+  const curve = Math.min(40, (tipDistance - edgeDistance) * 0.18) * bend;
+  const controlX = (startX + endX) / 2 - unitY * curve;
+  const controlY = (startY + endY) / 2 + unitX * curve;
+  return `M ${Math.round(startX)} ${Math.round(startY)} Q ${Math.round(controlX)} ${Math.round(controlY)}, ${Math.round(endX)} ${Math.round(endY)}`;
+}
+
+function boxToRect(box) {
+  return {
+    left: box.x * SHARE_IMAGE_WIDTH,
+    top: box.y * SHARE_IMAGE_HEIGHT,
+    right: (box.x + box.width) * SHARE_IMAGE_WIDTH,
+    bottom: (box.y + box.height) * SHARE_IMAGE_HEIGHT
+  };
+}
+
+function expandRect(rect, margin) {
+  return { left: rect.left - margin, top: rect.top - margin, right: rect.right + margin, bottom: rect.bottom + margin };
+}
+
+function rectArea(rect) {
+  return (rect.right - rect.left) * (rect.bottom - rect.top);
+}
+
+function rectOverlapArea(first, second) {
+  const width = Math.min(first.right, second.right) - Math.max(first.left, second.left);
+  const height = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
+  return width > 0 && height > 0 ? width * height : 0;
 }
 
 function shareDiaryNote(label, index) {
@@ -693,6 +838,7 @@ module.exports._internals = {
   buildPrompt,
   buildShareImagePrompt,
   buildShareOverlaySvg,
+  measureShareClutter,
   shareDiaryNote,
   shareLabel,
   dashscopeConfig,

@@ -1,14 +1,12 @@
 const importRecipeApi = require("./import-recipe.js");
 
-const MAX_SEARCH_HTML_CHARS = 1_000_000;
 const SEARCH_IMPORT_LIMIT = 3;
-const SEARCH_FETCH_TIMEOUT_MS = 6500;
+const RECIPE_SEARCH_ATTEMPTS = 2;
+const RECIPE_SEARCH_TIMEOUT_MS = 15_000;
 const RECIPE_FETCH_TIMEOUT_MS = 9000;
 const RECIPE_IMAGE_TIMEOUT_MS = 6500;
 const DEFAULT_DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com";
 const DEFAULT_RECIPE_MODEL = "qwen-plus";
-const USER_AGENT =
-  "Mozilla/5.0 (compatible; WifeKitchenRecipeSearcher/1.2)";
 
 const { importRecipeFromUrl } = importRecipeApi._internals;
 
@@ -27,40 +25,22 @@ async function handler(req, res) {
 
   try {
     const body = await readJsonBody(req);
-    const originalQuery = normalizeQuery(body.query);
-    const alternative = body.alternative === true;
-    const excludedNames = normalizeExcludedDishNames(body.excludeNames);
-    const query = alternative
-      ? await chooseAlternativeDishName(originalQuery, excludedNames)
-      : originalQuery;
-    const searchUrl = `https://www.xiachufang.com/search/?keyword=${encodeURIComponent(query)}`;
-    const response = await fetch(searchUrl, {
-      headers: {
-        "user-agent": USER_AGENT,
-        accept: "text/html,application/xhtml+xml",
-        "accept-language": "zh-CN,zh;q=0.9,en;q=0.5"
-      },
-      signal: timeoutSignal(SEARCH_FETCH_TIMEOUT_MS)
-    });
-
-    if (!response.ok) throw httpError("下厨房搜索暂时不可用", 502);
-
-    const html = (await response.text()).slice(0, MAX_SEARCH_HTML_CHARS);
-    assertSearchPageReadable(html);
-    const candidates = extractSearchCandidates(html, searchUrl, query).filter(
-      (candidate) => !alternative || !isExcludedDishName(candidate.title, [originalQuery, ...excludedNames])
+    const query = normalizeQuery(body.query);
+    const seenRecipeNames = body.alternative === true ? normalizeExcludedDishNames(body.excludeNames) : [];
+    const candidates = (await searchXiachufangRecipes(query)).filter(
+      (candidate) => !isSeenRecipeName(candidate.title, seenRecipeNames)
     );
-    if (!candidates.length) throw httpError("没找到合适的下厨房菜谱", 404);
+    if (!candidates.length) {
+      throw httpError(seenRecipeNames.length ? "这道菜能找到的做法都看过了，换个菜名试试" : "没找到合适的下厨房菜谱", 404);
+    }
 
     const matchedRecipe = await importBestRecipe(candidates, query, {
       includeImages: body.includeImages !== false,
-      includeStepImages: body.includeStepImages !== false
+      includeStepImages: body.includeStepImages !== false,
+      seenRecipeNames
     });
-    if (!matchedRecipe) throw httpError("找到了候选菜谱，但详情暂时无法读取", 502);
+    if (!matchedRecipe) throw httpError("这道菜能找到的做法都看过了，换个菜名试试", 404);
     const recipe = await ensureInAppRecipeGuide(matchedRecipe, query);
-    if (alternative && isExcludedDishName(recipe.name, [originalQuery, ...excludedNames])) {
-      throw httpError("这次没找到不同的新菜，请再换一次", 409);
-    }
 
     res.status(200).json({ recipe, candidates: candidates.slice(0, 3), searchQuery: query });
   } catch (error) {
@@ -71,76 +51,75 @@ async function handler(req, res) {
   }
 }
 
-async function chooseAlternativeDishName(query, excludedNames = []) {
-  const exclusions = normalizeExcludedDishNames([query, ...excludedNames]);
-  try {
-    const generated = await generateAlternativeDishName(query, exclusions);
-    if (generated && !isExcludedDishName(generated, exclusions)) return generated;
-  } catch (error) {
-    console.warn("Alternative dish generation fell back to local suggestions:", error.message || error);
-  }
-  return fallbackAlternativeDishName(query, exclusions);
-}
-
-async function generateAlternativeDishName(query, excludedNames) {
+/**
+ * Finds real Xiachufang recipe pages through Qwen web search limited to
+ * xiachufang.com. Xiachufang's own /search/ page sits behind a human check
+ * and is disallowed in its robots.txt, while /recipe/<id>/ pages stay open,
+ * so this only returns recipe URLs for importRecipeFromUrl to read.
+ */
+async function searchXiachufangRecipes(query) {
   const apiKey = String(process.env.DASHSCOPE_API_KEY || "").trim();
-  if (!apiKey) throw new Error("DASHSCOPE_API_KEY missing");
+  if (!apiKey) throw httpError("阿里云百炼 API Key 未配置", 500);
   const baseUrl = String(process.env.DASHSCOPE_BASE_URL || DEFAULT_DASHSCOPE_BASE_URL).trim().replace(/\/+$/, "");
-  const response = await fetch(`${baseUrl}/compatible-mode/v1/chat/completions`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${apiKey}`,
-      "content-type": "application/json"
-    },
-    signal: timeoutSignal(12_000),
-    body: JSON.stringify({
-      model: process.env.DASHSCOPE_RECIPE_MODEL || DEFAULT_RECIPE_MODEL,
-      messages: [
-        {
-          role: "system",
-          content: "你是家庭点菜助手。用户点重新找时，必须换成真正不同的一道家常菜，不能只改菜谱标题或做法。"
-        },
-        {
-          role: "user",
-          content: [
-            `原来想吃：${query}`,
-            `已经看过且不要再推荐：${excludedNames.join("、")}`,
-            "推荐一道口味、主料或餐次相近，但菜名和成品明显不同的家常菜。",
-            "返回严格 JSON：{\"name\":\"新菜名\"}，菜名控制在 2-12 个汉字，只输出 JSON。"
-          ].join("\n")
-        }
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.9,
-      max_completion_tokens: 120
-    })
+  const requestBody = JSON.stringify({
+    model: process.env.DASHSCOPE_RECIPE_MODEL || DEFAULT_RECIPE_MODEL,
+    input: { messages: [{ role: "user", content: `在下厨房 xiachufang.com 找「${query}」的菜谱` }] },
+    parameters: {
+      result_format: "message",
+      enable_search: true,
+      max_tokens: 50,
+      search_options: { forced_search: true, enable_source: true, assigned_site_list: ["xiachufang.com"] }
+    }
   });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error?.message || payload.message || "换菜失败");
-  const content = payload.choices?.[0]?.message?.content;
-  const responseText = Array.isArray(content) ? content.map((item) => item.text || "").join("") : content;
-  return normalizeQuery(parseJsonText(responseText).name).slice(0, 20);
+  let lastError = null;
+  for (let attempt = 1; attempt <= RECIPE_SEARCH_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetch(`${baseUrl}/api/v1/services/aigc/text-generation/generation`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        signal: timeoutSignal(RECIPE_SEARCH_TIMEOUT_MS),
+        body: requestBody
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw httpError(`联网找菜失败（${response.status}）：${payload.message || payload.code || "百炼没有返回原因"}`, 502);
+      }
+      return extractWebSearchCandidates(payload.output?.search_info?.search_results, query);
+    } catch (error) {
+      lastError = error;
+      if (attempt < RECIPE_SEARCH_ATTEMPTS) {
+        console.warn("Recipe web search failed, retrying", { query, attempt, status: error.statusCode, message: error.message });
+      }
+    }
+  }
+  throw lastError;
 }
 
-function fallbackAlternativeDishName(query, excludedNames = []) {
-  const related = alternativeDishPool(query);
-  const available = related.filter((name) => !isExcludedDishName(name, excludedNames));
-  if (!available.length) throw httpError("这个方向已经换过一轮了，试试输入新的食材或口味", 409);
-  return available[Math.floor(Math.random() * available.length)];
+function extractWebSearchCandidates(results, query) {
+  const found = new Map();
+  for (const item of Array.isArray(results) ? results : []) {
+    const recipeId = /^https?:\/\/(?:[a-z0-9-]+\.)*xiachufang\.com\/recipe\/(\d+)/i.exec(String(item?.url || ""))?.[1];
+    if (!recipeId) continue;
+    const url = `https://www.xiachufang.com/recipe/${recipeId}/`;
+    if (found.has(url)) continue;
+    const candidate = {
+      url,
+      title: webSearchRecipeTitle(item.title),
+      rating: 0,
+      cookedCount: 0,
+      image: "",
+      ingredients: [],
+      rank: found.size + 1
+    };
+    candidate.score = scoreSearchCandidate(candidate, query);
+    found.set(url, candidate);
+  }
+  return Array.from(found.values()).sort((a, b) => b.score - a.score);
 }
 
-function alternativeDishPool(query) {
-  const pools = [
-    [/菜心|青菜|蔬菜|生菜|油麦菜|西兰花|菠菜|白菜/, ["蚝油生菜", "手撕包菜", "白灼芥蓝", "清炒西兰花", "蒜蓉油麦菜"]],
-    [/鸡|鸡丁|鸡腿|鸡翅/, ["香菇滑鸡", "黄焖鸡", "可乐鸡翅", "辣子鸡丁", "葱油鸡"]],
-    [/排骨/, ["糖醋排骨", "莲藕排骨汤", "蒜香排骨", "冬瓜排骨汤", "红烧排骨"]],
-    [/蛋|鸡蛋/, ["虾仁滑蛋", "青椒炒蛋", "肉末蒸蛋", "番茄炒蛋", "家常蒸水蛋"]],
-    [/豆腐/, ["家常豆腐", "麻婆豆腐", "肉末豆腐", "鲫鱼豆腐汤", "香煎豆腐"]],
-    [/鱼|虾|海鲜/, ["清蒸鲈鱼", "油焖大虾", "蒜蓉粉丝虾", "番茄鱼片", "葱姜炒蟹"]],
-    [/汤|粥/, ["冬瓜丸子汤", "菌菇鸡汤", "番茄牛腩汤", "山药排骨汤", "皮蛋瘦肉粥"]]
-  ];
-  const match = pools.find(([pattern]) => pattern.test(query));
-  return match?.[1] || ["鱼香肉丝", "地三鲜", "青椒肉丝", "香菇滑鸡", "番茄牛腩", "干锅花菜"];
+function webSearchRecipeTitle(value) {
+  const title = cleanText(decodeHtml(value)).replace(/^【(?:步骤图】)?/, "");
+  return cleanText(title.split(/的做法|_下厨房|】/)[0]);
 }
 
 function normalizeExcludedDishNames(value) {
@@ -151,20 +130,33 @@ function normalizeExcludedDishNames(value) {
   )).slice(-16);
 }
 
-function isExcludedDishName(name, excludedNames = []) {
+/** Same recipe title as one the family already saw; other versions of the dish stay available. */
+function isSeenRecipeName(name, seenNames) {
   const target = compactText(name);
-  if (!target) return true;
-  return normalizeExcludedDishNames(excludedNames).some((excluded) => {
-    const value = compactText(excluded);
-    if (!value) return false;
-    if (value === target) return true;
-    return Math.min(value.length, target.length) >= 3 && (value.includes(target) || target.includes(value));
-  });
+  return Boolean(target) && seenNames.some((seen) => compactText(seen) === target);
 }
 
-async function importBestRecipe(candidates, query, options = {}) {
-  const ranked = candidates.slice(0, SEARCH_IMPORT_LIMIT);
-  const imported = await Promise.all(ranked.map(async (candidate) => {
+/**
+ * Imports candidates a few at a time and returns the most complete recipe
+ * whose title the family has not seen yet. Falls back to the first candidate's
+ * search data only when none of a batch could be read at all.
+ */
+async function importBestRecipe(candidates, query, options) {
+  for (let start = 0; start < candidates.length; start += SEARCH_IMPORT_LIMIT) {
+    const ranked = candidates.slice(start, start + SEARCH_IMPORT_LIMIT);
+    const imported = await importCandidates(ranked, query, options);
+    const usable = imported.filter((item) => item && isUsefulRecipe(item.recipe));
+    const best = usable
+      .filter((item) => !isSeenRecipeName(item.recipe.name, options.seenRecipeNames))
+      .sort(compareImportedRecipes)[0];
+    if (best) return best.recipe;
+    if (!usable.length) return recipeFromSearchCandidate(ranked[0]);
+  }
+  return null;
+}
+
+function importCandidates(ranked, query, options) {
+  return Promise.all(ranked.map(async (candidate) => {
     try {
       const recipe = await importRecipeFromUrl(candidate.url, {
         includeImages: options.includeImages !== false,
@@ -194,11 +186,6 @@ async function importBestRecipe(candidates, query, options = {}) {
       return null;
     }
   }));
-
-  const best = imported
-    .filter((item) => item && isUsefulRecipe(item.recipe))
-    .sort(compareImportedRecipes)[0];
-  return best?.recipe || recipeFromSearchCandidate(ranked[0]);
 }
 
 function compareImportedRecipes(a, b) {
@@ -214,44 +201,9 @@ function isUsefulRecipe(recipe) {
   );
 }
 
-function extractSearchCandidates(html, searchUrl, query) {
-  const found = new Map();
-  const cards = html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi);
-
-  for (const [, body] of cards) {
-    const href = firstMatch(body, /<a\b[^>]*href=["']([^"']*\/recipe\/\d+\/?[^"']*)["'][^>]*>/i);
-    const url = absoluteUrl(href, searchUrl);
-    if (!url || found.has(url)) continue;
-
-    const title =
-      firstMatch(body, /<p\b[^>]*class=["'][^"']*name[^"']*["'][^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i) ||
-      attr(body, "alt") ||
-      "";
-    const ratingText = firstMatch(body, /综合评分(?:\s|&nbsp;)*<span[^>]*>([\d.]+)<\/span>/i);
-    const cookedText = firstMatch(body, /（(?:\s|&nbsp;)*<span[^>]*>([\d,]+)<\/span>(?:\s|&nbsp;)*做过/i);
-    const ingredientText = cleanText(
-      decodeHtml(stripTags(firstMatch(body, /<p\b[^>]*class=["'][^"']*ing[^"']*["'][^>]*>([\s\S]*?)<\/p>/i)))
-    );
-    const image = absoluteUrl(attr(body, "data-src") || attr(body, "src"), searchUrl);
-    const candidate = {
-      url,
-      title: cleanText(decodeHtml(stripTags(title))),
-      rating: Number(ratingText) || 0,
-      cookedCount: Number(String(cookedText || "").replace(/,/g, "")) || 0,
-      image,
-      ingredients: ingredientText.split(/[、；;\n]+/).map(cleanText).filter(Boolean).slice(0, 20),
-      rank: found.size + 1
-    };
-    candidate.score = scoreSearchCandidate(candidate, query);
-    found.set(url, candidate);
-  }
-
-  return Array.from(found.values()).sort((a, b) => b.score - a.score);
-}
-
 function recipeFromSearchCandidate(candidate) {
   if (!candidate?.url) return null;
-  const ratingNote = candidate.rating ? `下厨房评分 ${candidate.rating}` : "下厨房高分参考";
+  const ratingNote = candidate.rating ? `下厨房评分 ${candidate.rating}` : "下厨房参考";
   const cookedNote = candidate.cookedCount ? `，${candidate.cookedCount} 人做过` : "";
   return {
     name: candidate.title || "下厨房参考菜谱",
@@ -489,12 +441,6 @@ function normalizeQuery(value) {
   return query;
 }
 
-function assertSearchPageReadable(html) {
-  if (/滑动验证|安全验证|geetest|captcha/i.test(html.slice(0, 20_000))) {
-    throw httpError("下厨房触发访问验证，请稍后重试", 502);
-  }
-}
-
 function readJsonBody(req) {
   if (req.body !== undefined) {
     if (typeof req.body === "string") return Promise.resolve(JSON.parse(req.body || "{}"));
@@ -516,29 +462,6 @@ function readJsonBody(req) {
     });
     req.on("error", reject);
   });
-}
-
-function absoluteUrl(value, baseUrl) {
-  if (!value) return "";
-  try {
-    return new URL(value, baseUrl).toString();
-  } catch {
-    return "";
-  }
-}
-
-function attr(tag, name) {
-  const match = String(tag || "").match(new RegExp(`${name}=["']([^"']+)["']`, "i"));
-  return match ? decodeHtml(match[1]) : "";
-}
-
-function firstMatch(value, pattern) {
-  const match = String(value || "").match(pattern);
-  return match ? match[1] : "";
-}
-
-function stripTags(value) {
-  return String(value || "").replace(/<[^>]+>/g, " ");
 }
 
 function cleanText(value) {
@@ -579,17 +502,16 @@ function httpError(message, statusCode) {
 
 module.exports = handler;
 module.exports._internals = {
-  extractSearchCandidates,
+  extractWebSearchCandidates,
+  importBestRecipe,
   recipeFromSearchCandidate,
   ensureInAppRecipeGuide,
   buildLocalRecipeGuide,
   mergeGuideStepDetails,
   normalizeGeneratedStepDetails,
   extractImageUrls,
-  chooseAlternativeDishName,
-  fallbackAlternativeDishName,
-  normalizeExcludedDishNames,
-  isExcludedDishName,
+  isSeenRecipeName,
+  searchXiachufangRecipes,
   scoreSearchCandidate,
   scoreRecipeCompleteness,
   compareImportedRecipes

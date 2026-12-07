@@ -9,6 +9,7 @@ const {
   buildPrompt,
   buildShareImagePrompt,
   buildShareOverlaySvg,
+  measureShareClutter,
   shareLabel,
   dashscopeConfig,
   getMealShareImageTask,
@@ -489,10 +490,13 @@ test("异步分享图完成后叠加精确热量文字并返回 JPEG", async () 
 });
 
 test("分享图叠加层使用克制的 ins 手账标题、粉色点缀和云朵注解", () => {
-  const svg = buildShareOverlaySvg({
-    totalCalories: 680,
-    items: [{ label: "蒜蓉西兰花", calories: 120, bbox: { x: 0.62, y: 0.3, width: 0.22, height: 0.2 } }]
-  });
+  const svg = buildShareOverlaySvg(
+    {
+      totalCalories: 680,
+      items: [{ label: "蒜蓉西兰花", calories: 120, bbox: { x: 0.62, y: 0.3, width: 0.22, height: 0.2 } }]
+    },
+    plainTableClutter()
+  );
   assert.match(svg, /paper-grain/);
   assert.match(svg, /今日份美食记录/);
   assert.match(svg, /蒜蓉西兰花/);
@@ -503,6 +507,37 @@ test("分享图叠加层使用克制的 ins 手账标题、粉色点缀和云朵
   assert.match(svg, /清爽脆嫩，刚刚好/);
   assert.doesNotMatch(svg, /#F7E9C9/);
   assert.equal(shareLabel("滑蛋汤（含蛋花与少量青豆）"), "滑蛋汤");
+});
+
+test("分享图注解云朵放在照片空白处，箭头指向菜品", async () => {
+  const photo = await sharp({ create: { width: 1024, height: 1280, channels: 3, background: "#ECECE8" } })
+    .composite([
+      {
+        input: await sharp({ create: { width: 520, height: 520, channels: 3, background: "#E0561F" } })
+          .png()
+          .toBuffer(),
+        left: 252,
+        top: 380
+      }
+    ])
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const svg = buildShareOverlaySvg(
+    {
+      totalCalories: 220,
+      items: [{ label: "番茄浓汤", calories: 220, bbox: { x: 0.2, y: 0.25, width: 0.6, height: 0.5 } }]
+    },
+    measureShareClutter(photo.data, photo.info)
+  );
+  const label = /<text x="(\d+)" y="(\d+)" class="item-label">/.exec(svg);
+  const centerX = Number(label[1]);
+  const centerY = Number(label[2]) + 20;
+  const overlapsSoup = centerX + 165 > 252 && centerX - 165 < 772 && centerY + 62 > 380 && centerY - 62 < 900;
+  assert.equal(overlapsSoup, false);
+  const arrowEnd = /class="doodle-arrow" d="[^"]*, (\d+) (\d+)"/.exec(svg);
+  const tipX = Number(arrowEnd[1]);
+  const tipY = Number(arrowEnd[2]);
+  assert.ok(tipX > 220 && tipX < 804 && tipY > 348 && tipY < 932, `arrow tip ${tipX},${tipY} should reach the soup edge`);
 });
 
 test("分享图提示词禁止模型渲染不可靠的文字和数字", () => {
@@ -517,10 +552,13 @@ test("分享图提示词禁止模型渲染不可靠的文字和数字", () => {
   assert.match(prompt, /输出必须高清/);
   assert.match(prompt, /保留原始食物/);
   assert.match(prompt, /不要制作顶部或底部的大色块、大白卡、深色信息面板/);
-  const overlay = buildShareOverlaySvg({
-    totalCalories: 500,
-    items: [{ label: "番茄炒蛋", calories: 500, bbox: { x: 0.1, y: 0.1, width: 0.4, height: 0.4 } }]
-  });
+  const overlay = buildShareOverlaySvg(
+    {
+      totalCalories: 500,
+      items: [{ label: "番茄炒蛋", calories: 500, bbox: { x: 0.1, y: 0.1, width: 0.4, height: 0.4 } }]
+    },
+    plainTableClutter()
+  );
   assert.match(overlay, /约 500 kcal/);
   assert.match(overlay, /class="note-cloud"/);
   assert.match(overlay, /class="doodle-arrow"/);
@@ -575,4 +613,8 @@ function responseRecorder() {
       return this;
     }
   };
+}
+
+function plainTableClutter() {
+  return measureShareClutter(Buffer.alloc(1024 * 1280 * 3, 236), { width: 1024, height: 1280, channels: 3 });
 }

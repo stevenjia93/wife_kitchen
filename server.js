@@ -24,6 +24,7 @@ app.use("/api/wechat-auth", fixedWindowLimit({ windowMs: 60_000, max: 20 }));
 app.use("/api/households", fixedWindowLimit({ windowMs: 60_000, max: 60 }));
 app.use("/api/miniprogram-state", fixedWindowLimit({ windowMs: 60_000, max: 120 }));
 app.use("/api/analyze-meal-photo", fixedWindowLimit({ windowMs: 60_000, max: 30 }));
+app.use("/api/order-notify", fixedWindowLimit({ windowMs: 60_000, max: 30 }));
 mountHandler("/api/wechat-auth", require("./api/wechat-auth"));
 mountHandler("/api/households", require("./api/households"));
 mountHandler("/api/miniprogram-state", require("./api/miniprogram-state"));
@@ -31,6 +32,7 @@ mountHandler("/api/search-recipe", require("./api/search-recipe"));
 mountHandler("/api/import-recipe", require("./api/import-recipe"));
 mountHandler("/api/proxy-image", require("./api/proxy-image"));
 mountHandler("/api/analyze-meal-photo", require("./api/analyze-meal-photo"));
+mountHandler("/api/order-notify", require("./api/order-notify"));
 
 const publicFiles = ["app.js", "config.js", "index.html", "manifest.webmanifest", "service-worker.js", "styles.css"];
 for (const file of publicFiles) {

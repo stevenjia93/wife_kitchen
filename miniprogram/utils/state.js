@@ -196,8 +196,8 @@ function dateMode(key) {
 
 function dateModeText(key) {
   const mode = dateMode(key);
-  if (mode === "past") return "历史记录";
-  if (mode === "future") return "预约点餐";
+  if (mode === "past") return "那天";
+  if (mode === "future") return "提前点";
   return "今天";
 }
 

@@ -1,28 +1,40 @@
 .page {
-  padding-bottom: calc(126rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
 }
+
+/* 白色分组块：页面底色偏冷，内容放在白块里，靠留白分区而不是靠线。 */
+.pick-panel,
+.wish-box,
+.order-panel,
+.order-confirmation,
+.menu-manager,
+.menu-library,
+.shopping-group {
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* ---------- 顶部：家名 + 可选的家庭照片 ---------- */
 
 .topbar {
   position: relative;
-  padding: 20rpx;
+  overflow: hidden;
+  padding: 20rpx 0 12rpx;
 }
 
 .family-hero {
-  box-sizing: border-box;
-  height: 226rpx;
-  min-height: 226rpx;
   display: flex;
   align-items: flex-end;
-  border-color: rgba(255, 255, 255, 0.74);
-  background:
-    linear-gradient(135deg, rgba(239, 215, 167, 0.78), rgba(181, 208, 180, 0.68)),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.22) 0 18rpx, rgba(255, 255, 255, 0.04) 18rpx 36rpx);
-  padding: 16rpx;
+}
+
+.family-hero.has-cover {
+  height: 300rpx;
+  margin: 0 -32rpx;
+  padding: 0 32rpx 24rpx;
 }
 
 .family-cover,
-.family-cover-shade,
-.family-cover-default {
+.family-cover-shade {
   position: absolute;
   left: 0;
   right: 0;
@@ -33,1081 +45,925 @@
 }
 
 .family-cover-shade {
-  z-index: 1;
-  background: linear-gradient(180deg, rgba(17, 20, 17, 0.06) 16%, rgba(17, 20, 17, 0.58) 100%);
-}
-
-.family-cover-default {
-  z-index: 0;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  color: rgba(58, 54, 43, 0.72);
-  padding: 26rpx 34rpx 66rpx;
-}
-
-.family-cover-kicker {
-  font-size: 18rpx;
-  font-weight: 900;
-  letter-spacing: 4rpx;
-}
-
-.family-cover-note {
-  margin-top: 8rpx;
-  font-size: 28rpx;
-  font-weight: 950;
-}
-
-.family-cover-doodle {
-  position: absolute;
-  right: 40rpx;
-  top: 34rpx;
-  font-size: 56rpx;
-  transform: rotate(9deg);
-}
-
-.cover-change {
-  position: absolute;
-  z-index: 3;
-  right: 18rpx;
-  top: 16rpx;
-  min-width: 84rpx;
-  height: 46rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.7);
-  border-radius: 999rpx;
-  background: rgba(17, 20, 17, 0.48);
-  color: #fff;
-  font-size: 20rpx;
-  font-weight: 900;
-  line-height: 46rpx;
-  padding: 0 16rpx;
+  background: linear-gradient(180deg, rgba(23, 31, 48, 0) 40%, rgba(23, 31, 48, 0.62) 100%);
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-}
-
-.family-brand {
   position: relative;
-  z-index: 2;
-  box-sizing: border-box;
+  z-index: 1;
+  display: flex;
   width: 100%;
-  border: 1rpx solid rgba(255, 255, 255, 0.48);
-  border-radius: 16rpx;
-  background: rgba(251, 249, 242, 0.9);
-  box-shadow: 0 18rpx 44rpx rgba(24, 24, 18, 0.2);
-  padding: 14rpx 16rpx;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20rpx;
 }
 
 .brand-copy {
   min-width: 0;
-  flex: 1 1 auto;
-  margin-left: 16rpx;
-}
-
-.topbar-settings {
-  box-sizing: border-box;
-  flex: 0 0 82rpx;
-  width: 82rpx;
-  min-width: 82rpx;
-  max-width: 82rpx;
-  height: 50rpx;
-  min-height: 50rpx;
-  margin-left: 14rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.1);
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.58);
-  color: #59625a;
-  font-size: 21rpx;
-  font-weight: 900;
-  line-height: 50rpx;
-}
-
-.brand-mark {
-  flex: 0 0 auto;
-  display: grid;
-  width: 58rpx;
-  height: 58rpx;
-  place-items: center;
-  border: 1rpx solid rgba(255, 255, 255, 0.72);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.68);
-  box-shadow: 0 16rpx 34rpx rgba(48, 40, 28, 0.16);
-  font-size: 30rpx;
-  font-weight: 900;
-}
-
-.eyebrow {
-  color: #7c786c;
-  font-size: 18rpx;
-  font-weight: 900;
-  letter-spacing: 0;
-}
-
-.topbar .eyebrow,
-.date-card .eyebrow {
-  display: none;
 }
 
 .title {
-  margin-top: 2rpx;
-  color: #171917;
-  font-size: 34rpx;
-  font-weight: 950;
-  line-height: 1.12;
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
-.subtitle {
-  color: #6d756e;
-  font-size: 22rpx;
-  line-height: 1.45;
+.has-cover .title,
+.has-cover .brand .subtitle {
+  color: #ffffff;
 }
 
-.role-switch {
+.topbar-settings {
   display: flex;
-  margin-top: 18rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.7);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.46);
-  padding: 8rpx;
+  width: 72rpx;
+  height: 72rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2rpx 10rpx rgba(23, 31, 48, 0.08);
 }
 
-.role-tab {
-  box-sizing: border-box;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 58rpx;
-  border-radius: 12rpx;
-  color: #68716b;
-  font-size: 26rpx;
-  font-weight: 900;
-}
-
-.role-tab.active {
-  background: #171917;
-  color: #fff;
-  box-shadow: 0 12rpx 28rpx rgba(23, 25, 23, 0.2);
-}
+/* ---------- 登录 / 选家 ---------- */
 
 .gate {
-  margin-top: 24rpx;
-  padding: 30rpx;
+  padding: 48rpx 0;
 }
 
-.gate-title,
-.section-title {
-  color: #171917;
-  font-size: 32rpx;
-  font-weight: 950;
-  line-height: 1.2;
+.gate-title {
+  font-size: 40rpx;
+  font-weight: 700;
 }
 
 .gate-copy {
-  margin-top: 10rpx;
-  color: #6d756e;
-  font-size: 25rpx;
-  line-height: 1.55;
-}
-
-.gate-input {
-  height: 80rpx;
-  margin: 28rpx 0 18rpx;
-  border: 1rpx solid rgba(195, 132, 64, 0.42);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.74);
-  color: #171917;
-  font-size: 28rpx;
-  padding: 0 22rpx;
+  margin-top: 12rpx;
+  color: var(--ink-soft);
+  font-size: 26rpx;
 }
 
 .household-list {
-  box-sizing: border-box;
-  width: 100%;
   margin-top: 24rpx;
+  padding: 0 28rpx;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .household-option {
-  display: grid;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 84rpx;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 12rpx;
-  border: 1rpx solid rgba(37, 111, 83, 0.18);
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.68);
-  padding: 0 14rpx 0 0;
+  gap: 16rpx;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.household-option:last-child {
+  border-bottom: 0;
 }
 
 .household-enter {
-  display: grid;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 92rpx;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18rpx;
-  padding: 18rpx 10rpx 18rpx 22rpx;
-  background: transparent;
-  color: #171917;
-  font-size: 27rpx;
-  font-weight: 900;
-  text-align: left;
-}
-
-.household-option + .household-option {
-  margin-top: 12rpx;
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 28rpx 0;
 }
 
 .household-name {
-  min-width: 0;
-  overflow: hidden;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 32rpx;
+  font-weight: 600;
 }
 
 .household-role {
-  color: #6d756e;
-  font-size: 22rpx;
-  font-weight: 700;
-  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 24rpx;
 }
 
 .household-delete {
-  box-sizing: border-box;
-  width: 88rpx;
-  min-width: 88rpx;
-  min-height: 56rpx;
-  border: 1rpx solid rgba(216, 74, 43, 0.2);
-  border-radius: 12rpx;
-  background: rgba(216, 74, 43, 0.07);
-  color: #c84228;
-  font-size: 22rpx;
-  font-weight: 850;
+  min-height: 88rpx;
+  color: var(--danger);
+  font-size: 24rpx;
+  padding: 0 0 0 24rpx;
 }
 
 .create-household-copy {
-  margin-top: 28rpx;
-  color: #171917;
-  font-weight: 900;
+  margin-top: 48rpx;
+}
+
+/* 输入框：浅灰胶囊，和按钮同一个形状。 */
+.gate-input,
+.wish-input,
+.recipe-input {
+  box-sizing: border-box;
+  height: 88rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+  font-size: 28rpx;
+  padding: 0 28rpx;
+}
+
+.gate-input {
+  margin: 16rpx 0 24rpx;
+  background: var(--surface);
 }
 
 .invite-hint {
-  margin-top: 20rpx;
-  font-size: 22rpx;
+  margin-top: 24rpx;
 }
 
 .privacy-contract-link {
-  width: 240rpx;
-  margin: 24rpx auto 8rpx;
-  padding: 8rpx 18rpx;
-  background: transparent;
-  color: #7c786c;
+  display: block;
+  margin: 40rpx auto 0;
+  color: var(--ink-soft);
   font-size: 22rpx;
-  line-height: 1.5;
+  text-align: center;
   text-decoration: underline;
 }
 
-.privacy-contract-link::after {
-  border: 0;
-}
+/* ---------- 日期 ---------- */
 
 .date-card {
   display: flex;
-  flex-direction: column;
-  margin-top: 18rpx;
-  padding: 22rpx;
-}
-
-.date-card-head {
-  display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16rpx;
+  padding: 12rpx 0 8rpx;
 }
 
 .date-copy {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
-.calendar-trigger {
-  display: flex;
-  flex: 0 0 auto;
-  min-width: 92rpx;
-  height: 58rpx;
-  align-items: center;
-  justify-content: center;
-  border: 1rpx solid rgba(70, 116, 87, 0.16);
-  border-radius: 14rpx;
-  background: rgba(70, 116, 87, 0.09);
-  color: #467457;
-  font-size: 21rpx;
-  font-weight: 900;
-  padding: 0 14rpx;
-}
-
-.calendar-trigger-icon {
-  margin-right: 7rpx;
-  font-size: 25rpx;
-}
-
 .date-title {
-  margin-top: 4rpx;
-  font-size: 36rpx;
-  font-weight: 950;
-  line-height: 1.15;
-  white-space: nowrap;
+  font-size: 32rpx;
+  font-weight: 600;
 }
 
 .date-actions {
   display: flex;
-  margin-top: 18rpx;
+  flex: none;
+  align-items: center;
+  gap: 4rpx;
 }
 
 .date-btn {
-  display: grid;
-  box-sizing: border-box;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 62rpx;
-  place-items: center;
-  border-radius: 12rpx;
-  background: rgba(255, 255, 255, 0.72);
-  font-size: 28rpx;
-  font-weight: 950;
-}
-
-.date-btn + .date-btn {
-  margin-left: 10rpx;
+  min-width: 72rpx;
+  height: 88rpx;
+  color: var(--ink);
+  font-size: 36rpx;
+  line-height: 88rpx;
+  text-align: center;
 }
 
 .date-btn.today {
-  flex: 1.25 1 0;
-  padding: 0;
-  font-size: 25rpx;
-}
-
-.sync-row {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin: 14rpx 0;
-}
-
-.sync-actions {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 10rpx;
-}
-
-.share-house,
-.switch-house {
-  flex: 1 1 0;
   min-width: 0;
-  height: 50rpx;
-  padding: 0 16rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.46);
-  color: #66756c;
+  height: 56rpx;
+  border-radius: 28rpx;
+  background: var(--surface-2);
   font-size: 24rpx;
-  font-weight: 800;
-  line-height: 50rpx;
+  font-weight: 500;
+  line-height: 56rpx;
+  padding: 0 20rpx;
 }
 
-.share-house {
-  background: rgba(37, 111, 83, 0.1);
-  color: #47735a;
+.calendar-trigger {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  align-items: center;
+  justify-content: center;
 }
 
-.pick-panel,
-.dish-stage,
-.wish-box,
-.order-panel,
-.cook-panel,
-.shopping-panel,
-.photo-panel {
-  margin-top: 16rpx;
-  padding: 20rpx;
-}
+/* ---------- 点菜：餐次分段 ---------- */
 
 .meal-tabs {
   display: flex;
+  gap: 6rpx;
+  margin-top: 16rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
 }
 
 .meal-tab {
-  display: grid;
+  display: flex;
+  flex: 1;
+  height: 80rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  border-radius: 999rpx;
+  color: var(--ink-soft);
+  transition: background-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.meal-tab-label {
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.meal-tab-note {
+  font-size: 22rpx;
+}
+
+.meal-tab-count {
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
   box-sizing: border-box;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 68rpx;
-  place-items: center;
-  border: 1rpx solid rgba(22, 24, 23, 0.1);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.5);
-  color: #59625a;
-  font-size: 24rpx;
-  font-weight: 900;
+  border-radius: 16rpx;
+  background: var(--rule);
+  color: var(--ink);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 32rpx;
+  text-align: center;
 }
 
-.meal-tab text + text {
-  margin-top: 2rpx;
-  font-size: 19rpx;
-  font-weight: 800;
-  opacity: 0.76;
-}
-
-.meal-tab + .meal-tab {
-  margin-left: 10rpx;
+/* 还没点的那顿：一个蛋黄小点，不用再写「待定」两个字。 */
+.meal-tab-todo {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--yolk);
 }
 
 .meal-tab.active {
-  background: #171917;
-  color: #fff;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2rpx 8rpx rgba(23, 31, 48, 0.1);
 }
 
-.meal-tab.skipped:not(.active) {
-  background: rgba(126, 153, 166, 0.14);
+.meal-tab.active .meal-tab-label {
+  font-weight: 600;
 }
 
-.meal-tab.elapsed:not(.active) {
-  border-style: dashed;
-  background: rgba(22, 24, 23, 0.04);
-  color: #8a8f88;
+.meal-tab.active .meal-tab-count {
+  background: var(--brand);
+  color: #ffffff;
 }
 
-.elapsed-notice {
-  margin-top: 16rpx;
-  border: 1rpx dashed rgba(22, 24, 23, 0.16);
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.42);
-  padding: 22rpx;
+.meal-tab.skipped .meal-tab-label,
+.meal-tab.elapsed .meal-tab-label {
+  text-decoration: line-through;
 }
 
-.elapsed-notice-title {
-  color: #404640;
-  font-size: 27rpx;
-  font-weight: 950;
-}
-
-.elapsed-notice .subtitle {
-  margin-top: 6rpx;
-}
-
-.meal-line,
-.panel-head,
-.dish-heading,
-.photo-meta,
-.meal-summary-head,
-.shopping-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 16rpx;
-  align-items: center;
-}
-
-.panel-head > view:first-child {
-  min-width: 0;
-}
-
-.panel-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10rpx;
-}
-
-.cook-panel .panel-head {
-  display: block;
-}
-
-.cook-panel .panel-head > view:first-child {
-  width: 100%;
-}
-
-.cook-panel .panel-actions {
-  width: 100%;
-  margin-top: 16rpx;
-}
-
-.cook-panel .panel-actions .button {
-  flex: 1 1 0;
-}
-
-.meal-line {
-  flex-wrap: wrap;
-  margin-top: 18rpx;
-}
-
-.meal-actions {
-  display: flex;
-  width: 100%;
-  margin-top: 16rpx;
-}
-
-.meal-actions .button {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.meal-actions .button + .button {
-  margin-left: 12rpx;
-}
-
-.compact {
-  box-sizing: border-box;
-  min-height: 58rpx;
-  min-width: 0;
-  padding: 0 18rpx;
-  font-size: 24rpx;
-}
-
-.compact.active {
-  border-color: rgba(70, 116, 87, 0.26);
-  background: rgba(70, 116, 87, 0.12);
-  color: #467457;
-}
-
-.dish-stage {
-  position: relative;
-}
-
-.dish-plate {
-  position: relative;
-  height: 360rpx;
-  overflow: hidden;
-  border-radius: 18rpx;
-  background: linear-gradient(145deg, #efe3cb, #dfeadf 56%, #f2d8d9);
-}
-
-.plate-ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 260rpx;
-  height: 260rpx;
-  margin-left: -130rpx;
-  margin-top: -130rpx;
-  border-radius: 50%;
-  background: #161716;
-  box-shadow: inset 0 0 0 34rpx #f8f4eb, 0 22rpx 48rpx rgba(0, 0, 0, 0.18);
-}
-
-.food-dot {
-  position: absolute;
-  border-radius: 999rpx;
-  opacity: 0.92;
-}
-
-.dot-a {
-  left: 210rpx;
-  top: 112rpx;
-  width: 110rpx;
-  height: 80rpx;
-}
-
-.dot-b {
-  right: 216rpx;
-  top: 126rpx;
-  width: 110rpx;
-  height: 86rpx;
-}
-
-.dot-c {
-  left: 300rpx;
-  bottom: 96rpx;
-  width: 132rpx;
-  height: 96rpx;
-}
-
-.dish-plate.quick .food-dot {
-  background: #e9614d;
-}
-
-.dish-plate.meat .food-dot {
-  background: #b86044;
-}
-
-.dish-plate.green .food-dot {
-  background: #72af64;
-}
-
-.dish-plate.soup .food-dot {
-  background: #d8b45b;
-}
-
-.dish-plate.breakfast .food-dot {
-  background: #e8b34d;
-}
-
-.dish-plate.staple .food-dot {
-  background: #c9a36a;
-}
-
-.dish-body {
-  padding-top: 22rpx;
-}
-
-.dish-name {
-  color: #171917;
-  font-size: 42rpx;
-  font-weight: 950;
-  line-height: 1.12;
-}
-
-.dish-note,
-.ingredient-line,
-.cook-note {
-  margin-top: 14rpx;
-  color: #4d554f;
-  font-size: 26rpx;
-  line-height: 1.55;
-}
-
-.ingredient-line {
-  color: #6d756e;
-}
-
-.dish-actions {
-  display: grid;
-  grid-template-columns: 70rpx 1fr 70rpx;
-  gap: 12rpx;
-  margin-top: 22rpx;
-}
-
-.round-btn {
-  display: grid;
-  min-height: 70rpx;
-  place-items: center;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.68);
-  font-size: 38rpx;
-  font-weight: 950;
-}
-
-.thumb-row {
-  margin-top: 18rpx;
-  white-space: nowrap;
-}
-
-.dish-thumb {
-  display: inline-flex;
-  width: 144rpx;
-  height: 76rpx;
-  align-items: center;
-  justify-content: center;
-  margin-right: 10rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.1);
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.54);
-  color: #59625a;
-  font-size: 22rpx;
-  font-weight: 900;
-  padding: 0 12rpx;
-  white-space: normal;
-}
-
-.dish-thumb.active {
-  border-color: rgba(195, 132, 64, 0.45);
-  background: rgba(239, 215, 167, 0.5);
-  color: #171917;
-}
-
-.quick-row {
-  display: grid;
-  margin-top: 18rpx;
-}
-
-.wish-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 18rpx;
-}
-
-.wish-input {
-  box-sizing: border-box;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 76rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.12);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.68);
-  font-size: 26rpx;
-  padding: 0 18rpx;
-}
-
-.wish-btn {
-  flex: 0 0 126rpx;
-  width: 126rpx;
-  min-height: 76rpx;
-  font-size: 25rpx;
+.pick-panel {
+  margin-top: 20rpx;
+  padding: 8rpx 28rpx 12rpx;
 }
 
 .active-picks {
-  margin-top: 18rpx;
+  padding-top: 8rpx;
 }
 
 .active-pick {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14rpx;
-  margin-top: 10rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.08);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.62);
-  padding: 16rpx;
-}
-
-.pick-thumb,
-.order-thumb,
-.cook-thumb,
-.managed-thumb,
-.menu-dish-thumb {
-  flex: 0 0 auto;
-  overflow: hidden;
-  background: linear-gradient(135deg, #efd7a7, #d9eadc);
-  color: #171917;
-  font-weight: 950;
-  text-align: center;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--rule);
 }
 
 .pick-thumb {
-  width: 78rpx;
-  height: 78rpx;
-  border-radius: 14rpx;
-  line-height: 78rpx;
-  font-size: 30rpx;
-}
-
-.pick-copy,
-.order-copy,
-.cook-copy,
-.managed-copy {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.meal-summary,
-.cook-meal,
-.shopping-group {
-  margin-top: 20rpx;
-}
-
-.meal-summary-head {
-  color: #59625a;
-  font-size: 25rpx;
-  font-weight: 900;
-}
-
-.mini-empty {
-  margin-top: 10rpx;
-  border-radius: 14rpx;
-  background: rgba(126, 153, 166, 0.12);
-  color: #56707a;
-  font-size: 25rpx;
-  line-height: 1.45;
-  padding: 22rpx;
-}
-
-.order-item,
-.cook-card,
-.photo-card {
-  margin-top: 12rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.1);
+  width: 104rpx;
+  height: 104rpx;
+  flex: none;
   border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.54);
-  padding: 18rpx;
+  background: var(--surface-2);
 }
 
-.order-item {
+.wish-thumb {
   display: flex;
-  justify-content: space-between;
-  gap: 14rpx;
   align-items: center;
+  justify-content: center;
+  background: var(--yolk-soft);
 }
 
-.order-thumb {
-  width: 86rpx;
-  height: 86rpx;
-  border-radius: 14rpx;
-  line-height: 86rpx;
-  font-size: 32rpx;
+.pick-copy {
+  flex: 1;
+  min-width: 0;
 }
 
-.order-name,
-.cook-title {
-  color: #171917;
-  font-size: 28rpx;
-  font-weight: 900;
+.order-name {
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pick-copy .meta-row {
+  flex-wrap: nowrap;
+  margin-top: 4rpx;
+}
+
+.meta-ellipsis {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wish-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: var(--yolk-soft);
+  color: var(--yolk-ink);
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.wish-pick-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.wish-pick-actions .ghost {
+  color: var(--brand);
+}
+
+.wish-cover {
+  display: block;
+  width: 100%;
+  height: 280rpx;
+  margin-top: 16rpx;
+  border-radius: 16rpx;
+  background: var(--surface-2);
 }
 
 .remove-btn {
-  display: grid;
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  margin-right: -20rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.pick-empty {
+  padding: 36rpx 0 8rpx;
+  color: var(--ink-soft);
+  font-size: 30rpx;
+}
+
+.pick-actions {
+  display: flex;
+  gap: 16rpx;
+  padding-top: 24rpx;
+}
+
+.pick-actions .button {
+  flex: 1;
+}
+
+.pick-secondary {
+  display: flex;
+  justify-content: center;
+}
+
+.pick-secondary .text-link {
+  color: var(--ink-soft);
+}
+
+.wish-box {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.wish-box .section-title {
+  font-size: 30rpx;
+}
+
+.wish-row,
+.recipe-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+
+.wish-input,
+.recipe-input {
+  flex: 1;
+  min-width: 0;
+}
+
+button.wish-btn,
+button.recipe-btn {
+  flex: none;
+  width: auto;
+}
+
+/* ---------- 点好的菜：每顿一眼看完，点一行跳回那顿 ---------- */
+
+.order-panel {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.order-panel .section-title {
+  font-size: 30rpx;
+}
+
+.meal-summary {
+  margin: 8rpx 0 24rpx;
+}
+
+.meal-summary-row {
+  display: flex;
+  min-height: 104rpx;
+  align-items: center;
+  gap: 14rpx;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.meal-summary-row:last-child {
+  border-bottom: 0;
+}
+
+.meal-summary-name {
+  color: var(--ink-soft);
+  font-size: 28rpx;
+}
+
+.meal-summary-row.current .meal-summary-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.summary-thumbs {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.summary-thumb {
+  width: 64rpx;
+  height: 64rpx;
   box-sizing: border-box;
-  width: 48rpx;
-  min-width: 48rpx;
-  max-width: 48rpx;
-  height: 48rpx;
-  min-height: 48rpx;
-  max-height: 48rpx;
-  place-items: center;
-  border: 1rpx solid rgba(227, 90, 70, 0.22);
-  border-radius: 10rpx;
-  background: rgba(227, 90, 70, 0.08);
-  color: #d84a2b;
+  border: 4rpx solid var(--surface);
+  border-radius: 16rpx;
+  background: var(--surface-2);
+  margin-left: -18rpx;
+}
+
+.summary-thumb:first-child {
+  margin-left: 0;
+}
+
+.summary-more {
+  margin-left: 8rpx;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.summary-count {
+  min-width: 64rpx;
+  color: var(--ink-soft);
   font-size: 24rpx;
-  font-weight: 900;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.summary-state {
+  margin-left: auto;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 22rpx;
+}
+
+.summary-state.todo {
+  background: var(--yolk-soft);
+  color: var(--yolk-ink);
+  font-weight: 500;
 }
 
 .submit-btn {
-  margin-top: 22rpx;
+  min-height: 96rpx;
+  font-size: 30rpx;
 }
 
+/* ---------- 下单之后 ---------- */
+
 .order-confirmation {
-  margin-top: 16rpx;
-  padding: 34rpx 24rpx 24rpx;
+  margin-top: 20rpx;
+  padding: 48rpx 28rpx 16rpx;
   text-align: center;
 }
 
-.confirmation-kicker {
-  width: 120rpx;
-  margin: 0 auto;
-  border-radius: 999rpx;
-  background: rgba(70, 116, 87, 0.12);
-  color: #467457;
-  font-size: 22rpx;
-  font-weight: 950;
-  line-height: 52rpx;
-}
-
 .confirmation-title {
-  margin-top: 18rpx;
-  color: #171917;
-  font-size: 40rpx;
-  font-weight: 950;
-  line-height: 1.15;
-}
-
-.confirmation-subtitle {
-  margin-top: 8rpx;
-}
-
-.confirmation-count {
-  margin-top: 26rpx;
-  color: #171917;
-  font-size: 72rpx;
-  font-weight: 950;
-  line-height: 1;
-}
-
-.confirmation-count-label {
-  margin-top: 6rpx;
-  color: #7c786c;
-  font-size: 21rpx;
-  font-weight: 800;
+  color: var(--brand);
+  font-size: 60rpx;
+  font-weight: 700;
+  transform: rotate(-2deg);
 }
 
 .confirmation-meals {
-  margin-top: 24rpx;
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.56);
-  padding: 4rpx 18rpx;
+  margin: 32rpx 0 24rpx;
   text-align: left;
 }
 
 .confirmation-meal {
   display: flex;
-  justify-content: space-between;
+  align-items: baseline;
+  gap: 24rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.confirmation-meal-label {
+  display: flex;
+  flex: none;
   align-items: center;
-  min-height: 68rpx;
-  border-bottom: 1rpx solid rgba(22, 24, 23, 0.08);
-  color: #4d554f;
-  font-size: 24rpx;
-  font-weight: 850;
+  gap: 8rpx;
+  color: var(--ink-soft);
+  font-size: 28rpx;
+  font-weight: 500;
 }
 
-.confirmation-meal:last-child {
-  border-bottom: 0;
+.confirmation-dishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 24rpx;
+  font-size: 28rpx;
 }
 
-.confirmation-meal text:last-child {
-  color: #467457;
+.wish-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  color: var(--yolk-ink);
+}
+
+.notify-result {
+  margin-bottom: 28rpx;
+  color: var(--ink-soft);
+  font-size: 26rpx;
 }
 
 .confirmation-primary {
-  margin-top: 24rpx;
+  margin-bottom: 8rpx;
 }
 
-.confirmation-secondary {
-  margin-top: 12rpx;
-}
+/* ---------- 厨房 ---------- */
 
-.cook-card {
-  padding: 22rpx;
-}
-
-.wish-title-row,
-.wish-actions {
+.notify-card {
   display: flex;
   align-items: center;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+}
+
+.notify-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.notify-card .ghost {
+  box-shadow: inset 0 0 0 2rpx var(--brand);
+  color: var(--brand);
+}
+
+.cook-panel,
+.shopping-panel,
+.photo-panel {
+  padding-top: 36rpx;
+}
+
+.menu-manager,
+.menu-library {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.photo-panel {
+  margin-top: 16rpx;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 12rpx;
+  gap: 20rpx;
+  margin-bottom: 12rpx;
 }
 
-.wish-status {
-  flex: 0 1 auto;
-  font-size: 20rpx;
+.panel-actions {
+  flex: none;
 }
 
-.wish-recipe-name,
-.mini-label {
-  color: #171917;
-  font-weight: 900;
+.cook-meal {
+  padding-top: 24rpx;
 }
 
-.wish-actions {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  margin-top: 18rpx;
+.meal-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
 }
 
-.wish-actions .button {
-  width: auto;
-  margin: 0;
+.meal-summary-head .muted,
+.meal-summary-head .count-badge {
+  margin-left: auto;
+}
+
+.meal-summary-label {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.cook-meal.off .meal-summary-label {
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .cook-card-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12rpx;
-  margin-top: 12rpx;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20rpx;
+  padding-top: 16rpx;
 }
 
-.cook-card-grid .cook-card {
-  margin-top: 0;
-}
-
-.visual-card {
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  height: 248rpx;
+.cook-card.visual-card {
+  width: calc(50% - 10rpx);
   overflow: hidden;
-  border: 0;
-  border-radius: 18rpx;
-  background: #ece7db;
-  padding: 0;
-  text-align: left;
+  border-radius: 20rpx;
+  background: var(--surface);
+  box-shadow: 0 2rpx 12rpx rgba(23, 31, 48, 0.06);
+}
+
+.cook-card.visual-card:last-child:nth-child(odd) {
+  width: 100%;
 }
 
 .cook-cover {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 220rpx;
+  background: var(--surface-2);
 }
 
-.cook-overlay {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  box-sizing: border-box;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(16, 17, 15, 0.82));
-  color: #fff;
-  padding: 70rpx 16rpx 16rpx;
+.cook-card.visual-card:last-child:nth-child(odd) .cook-cover {
+  height: 300rpx;
 }
 
-.cook-overlay .cook-title {
-  color: #fff;
-  font-size: 27rpx;
-  line-height: 1.2;
+.cook-caption {
+  padding: 14rpx 18rpx 18rpx;
 }
 
-.visual-meta {
-  margin-top: 6rpx;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 20rpx;
-  font-weight: 800;
-  line-height: 1.25;
-}
-
-.mini-section {
-  display: grid;
-  gap: 6rpx;
-  margin-top: 14rpx;
-  color: #4d554f;
-  font-size: 25rpx;
-  line-height: 1.5;
-}
-
-.mini-label {
-  color: #6d756e;
-  font-size: 22rpx;
-  font-weight: 900;
-}
-
-.shopping-group-title {
-  color: #47735a;
-  font-size: 25rpx;
-  font-weight: 950;
-}
-
-.shopping-item {
-  margin-top: 10rpx;
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.5);
-  padding: 18rpx;
-}
-
-.amount {
-  flex: 0 0 auto;
-  color: #171917;
-  font-size: 25rpx;
-  font-weight: 900;
-}
-
-.upload-card {
-  display: grid;
-  min-height: 144rpx;
-  place-items: center;
-  margin-top: 18rpx;
-  border: 1rpx dashed rgba(22, 24, 23, 0.18);
-  border-radius: 16rpx;
-  background: linear-gradient(135deg, rgba(214, 170, 109, 0.16), rgba(117, 173, 138, 0.12)), rgba(255, 255, 255, 0.48);
-  color: #171917;
+.cook-title {
   font-size: 28rpx;
-  font-weight: 900;
-}
-
-.upload-card text:last-child {
-  margin-top: 6rpx;
-  color: #6d756e;
-  font-size: 23rpx;
   font-weight: 600;
 }
 
+.cook-card.wish {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--surface);
+  box-shadow: 0 2rpx 12rpx rgba(23, 31, 48, 0.06);
+}
+
+.wish-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.wish-status {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+}
+
+.wish-card-title {
+  margin-top: 14rpx;
+  font-size: 32rpx;
+}
+
+.wish-proof {
+  margin-top: 12rpx;
+}
+
+.cook-card.wish .share-progress-track {
+  margin-top: 20rpx;
+}
+
+.mini-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-top: 16rpx;
+  font-size: 26rpx;
+}
+
+.mini-label {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.wish-step-row {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 6rpx;
+}
+
+.wish-step-index {
+  flex: none;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.wish-step-text {
+  flex: 1;
+}
+
+.wish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 20rpx;
+}
+
+.wish-actions .more {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.shopping-group {
+  margin-top: 16rpx;
+  padding: 20rpx 28rpx 4rpx;
+}
+
+.shopping-group-title {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  font-weight: 600;
+  padding-bottom: 4rpx;
+}
+
+.shopping-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.shopping-item:last-child {
+  border-bottom: 0;
+}
+
+.shopping-box {
+  display: flex;
+  width: 44rpx;
+  height: 44rpx;
+  box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 3rpx solid var(--rule);
+  border-radius: 12rpx;
+}
+
+.shopping-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.amount {
+  flex: none;
+  font-size: 28rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.shopping-item.checked .order-name,
+.shopping-item.checked .amount {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.shopping-item.checked .shopping-box {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+/* ---------- 菜单管理 ---------- */
+
+.managed-dish {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.managed-dish:last-child {
+  border-bottom: 0;
+}
+
+.managed-thumb {
+  width: 112rpx;
+  height: 112rpx;
+  flex: none;
+  border-radius: 16rpx;
+  background: var(--surface-2);
+}
+
+.managed-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.meal-chars {
+  color: var(--brand);
+  font-weight: 500;
+}
+
+.managed-ingredients {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-menu-btn {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-right: -20rpx;
+}
+
+/* ---------- 饭后照片 ---------- */
+
+.upload-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
 .upload-card[disabled] {
-  opacity: 0.58;
+  opacity: 0.5;
+}
+
+.upload-icon {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+}
+
+.upload-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.upload-title {
+  font-size: 30rpx;
+  font-weight: 600;
 }
 
 .photo-card {
-  padding: 12rpx;
+  margin-top: 24rpx;
+  padding: 16rpx 16rpx 24rpx;
+  border-radius: 8rpx;
+  background: var(--surface);
+  box-shadow: 0 4rpx 16rpx rgba(23, 31, 48, 0.08);
+  transform: rotate(-0.6deg);
 }
 
 .meal-photo-frame {
   position: relative;
   overflow: hidden;
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.62);
+  background: var(--surface-2);
 }
 
 .meal-photo-image {
@@ -1116,7 +972,7 @@
 }
 
 .meal-photo-image.contain {
-  background: rgba(255, 255, 255, 0.66);
+  background: var(--surface-2);
 }
 
 .meal-photo {
@@ -1124,62 +980,53 @@
   width: 100%;
   height: 720rpx;
   overflow: hidden;
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.62);
-}
-
-.meal-photo.contain {
-  height: 760rpx;
-  border: 12rpx solid rgba(255, 255, 255, 0.66);
-  box-sizing: border-box;
+  background: var(--surface-2);
 }
 
 .photo-placeholder {
-  display: grid;
-  place-items: center;
-  color: #6d756e;
-  font-size: 28rpx;
-  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  font-size: 26rpx;
 }
 
 .photo-meta {
-  padding: 16rpx 6rpx 8rpx;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-top: 16rpx;
 }
 
 .loading-line {
-  margin: 10rpx 6rpx;
-  border-radius: 12rpx;
-  background: rgba(70, 116, 87, 0.1);
-  color: #467457;
-  font-size: 25rpx;
-  font-weight: 900;
-  padding: 18rpx;
+  margin-top: 12rpx;
+  color: var(--ink);
+  font-size: 26rpx;
 }
 
 .share-progress-title {
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .share-progress-meta {
-  margin-top: 6rpx;
-  color: #6d756e;
-  font-size: 21rpx;
-  font-weight: 700;
+  margin-top: 4rpx;
+  color: var(--ink-soft);
+  font-size: 22rpx;
 }
 
 .share-progress-track {
-  height: 8rpx;
+  height: 6rpx;
   margin-top: 14rpx;
   overflow: hidden;
-  border-radius: 999rpx;
-  background: rgba(70, 116, 87, 0.14);
+  border-radius: 3rpx;
+  background: var(--surface-2);
 }
 
 .share-progress-bar {
   width: 42%;
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, rgba(70, 116, 87, 0.2), #467457, rgba(70, 116, 87, 0.2));
+  background: var(--brand);
   animation: share-progress 1.7s ease-in-out infinite;
 }
 
@@ -1190,215 +1037,258 @@
 
 .calorie-box {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  margin: 10rpx 6rpx;
-  border: 1rpx solid rgba(233, 97, 77, 0.22);
-  border-radius: 14rpx;
-  background: rgba(233, 97, 77, 0.08);
-  padding: 18rpx;
+  margin-top: 16rpx;
 }
 
 .calorie-number {
-  color: #e9614d;
-  font-size: 46rpx;
-  font-weight: 950;
+  color: var(--brand);
+  font-size: 64rpx;
+  font-weight: 700;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.photo-actions {
-  display: grid;
-  margin: 10rpx 6rpx 2rpx;
+.calorie-unit {
+  margin-left: 8rpx;
+  color: var(--ink-soft);
+  font-size: 24rpx;
 }
 
 .calorie-list {
-  margin: 6rpx;
+  margin-top: 12rpx;
+  border-top: 2rpx solid var(--rule);
 }
 
 .calorie-item {
   display: flex;
   justify-content: space-between;
   gap: 16rpx;
-  border-top: 1rpx solid rgba(22, 24, 23, 0.08);
-  color: #4d554f;
+  padding: 10rpx 0;
   font-size: 24rpx;
-  padding: 14rpx 0;
 }
 
-.menu-mask {
+.photo-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16rpx;
+}
+
+/* ---------- 底部导航 ---------- */
+
+.bottom-tabs {
   position: fixed;
+  z-index: 20;
   left: 0;
   right: 0;
-  top: 0;
   bottom: 0;
-  z-index: 50;
   display: flex;
-  align-items: flex-end;
-  background: rgba(16, 17, 15, 0.36);
+  border-top: 2rpx solid var(--rule);
+  background: var(--surface);
+  padding: 8rpx 32rpx calc(8rpx + env(safe-area-inset-bottom));
 }
 
-.settings-mask {
-  position: fixed;
-  box-sizing: border-box;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 65;
+.bottom-tab {
   display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: rgba(16, 17, 15, 0.38);
-  padding: 32rpx;
-}
-
-.meal-settings-card {
-  box-sizing: border-box;
-  width: 560rpx;
-  max-width: 100%;
-  border: 1rpx solid rgba(255, 255, 255, 0.7);
-  border-radius: 24rpx;
-  background: #f8f6ef;
-  box-shadow: 0 28rpx 80rpx rgba(0, 0, 0, 0.24);
-  padding: 26rpx;
-}
-
-.meal-settings-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.meal-settings-head .sheet-close {
-  margin-left: 18rpx;
-}
-
-.meal-settings-options {
-  display: flex;
-  justify-content: center;
-  margin-top: 28rpx;
-}
-
-.meal-settings-options .setting-square + .setting-square {
-  margin-left: 18rpx;
-}
-
-.meal-square {
-  display: grid;
-  box-sizing: border-box;
-  flex: 0 0 52rpx;
-  width: 52rpx;
-  min-width: 52rpx;
-  max-width: 52rpx;
-  height: 52rpx;
-  min-height: 52rpx;
-  max-height: 52rpx;
-  place-items: center;
-  border: 1rpx solid rgba(22, 24, 23, 0.12);
-  border-radius: 11rpx;
-  background: rgba(255, 255, 255, 0.72);
-  color: #697169;
-  font-size: 21rpx;
-  font-weight: 900;
-  line-height: 52rpx;
-}
-
-.meal-square.selected {
-  border-color: #467457;
-  background: #467457;
-  color: #fff;
-}
-
-.setting-square {
-  flex-basis: 92rpx;
-  width: 92rpx;
-  min-width: 92rpx;
-  max-width: 92rpx;
-  height: 92rpx;
-  min-height: 92rpx;
-  max-height: 92rpx;
-  border-radius: 18rpx;
-  font-size: 28rpx;
-  line-height: 92rpx;
-}
-
-.meal-settings-hint {
-  margin-top: 24rpx;
-  color: #73786f;
-  font-size: 21rpx;
-  line-height: 1.45;
+  gap: 4rpx;
+  padding: 10rpx 0 6rpx;
+  color: var(--ink-soft);
+  font-size: 22rpx;
   text-align: center;
 }
 
-.meal-settings-done {
-  margin-top: 20rpx;
+.tab-icon {
+  width: 48rpx;
+  height: 48rpx;
+}
+
+.bottom-tab.active {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* ---------- 弹层通用 ---------- */
+
+.settings-mask,
+.menu-mask,
+.detail-mask {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(23, 31, 48, 0.42);
+  animation: mask-in 160ms ease-out;
+}
+
+.meal-settings-card,
+.menu-sheet,
+.dish-detail-sheet,
+.calendar-card {
+  animation: sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(48rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-mask,
+  .menu-mask,
+  .detail-mask,
+  .meal-settings-card,
+  .menu-sheet,
+  .dish-detail-sheet,
+  .calendar-card {
+    animation: none;
+  }
 }
 
 .calendar-mask {
-  z-index: 68;
+  align-items: center;
+  justify-content: center;
 }
+
+.meal-settings-card,
+.menu-sheet,
+.dish-detail-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 32rpx 32rpx 0 0;
+  background: var(--surface);
+}
+
+.meal-settings-card {
+  padding: 28rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.meal-settings-head,
+.menu-sheet-head,
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 12rpx;
+}
+
+.calendar-head {
+  align-items: flex-start;
+}
+
+.sheet-close {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-row {
+  display: flex;
+  min-height: 112rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 16rpx 0;
+  border-top: 2rpx solid var(--rule);
+}
+
+.settings-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.meal-settings-options,
+.detail-meal-inline {
+  display: flex;
+  flex: none;
+  gap: 12rpx;
+}
+
+.meal-square {
+  display: flex;
+  box-sizing: border-box;
+  width: 72rpx;
+  min-width: 72rpx;
+  max-width: 72rpx;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 26rpx;
+  font-weight: 500;
+  text-align: center;
+}
+
+.meal-square.selected {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+/* ---------- 日历 ---------- */
 
 .calendar-card {
   box-sizing: border-box;
-  width: 640rpx;
-  max-width: 100%;
-  border: 1rpx solid rgba(255, 255, 255, 0.72);
-  border-radius: 26rpx;
-  background: #f8f6ef;
-  box-shadow: 0 28rpx 80rpx rgba(0, 0, 0, 0.24);
-  padding: 26rpx 22rpx 22rpx;
+  width: 680rpx;
+  border-radius: 32rpx;
+  background: var(--surface);
+  padding: 28rpx;
 }
 
-.calendar-head,
-.calendar-month-row,
-.calendar-week-row {
-  display: flex;
-}
-
-.calendar-head,
 .calendar-month-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.calendar-month-row {
-  margin-top: 24rpx;
+  padding: 8rpx 0 16rpx;
 }
 
 .calendar-month-btn {
-  display: grid;
-  width: 58rpx;
-  min-width: 58rpx;
-  height: 52rpx;
-  place-items: center;
-  border-radius: 12rpx;
-  background: rgba(22, 24, 23, 0.06);
-  color: #171917;
-  font-size: 32rpx;
-  font-weight: 900;
+  width: 88rpx;
+  height: 88rpx;
+  font-size: 36rpx;
+  line-height: 88rpx;
+  text-align: center;
 }
 
 .calendar-month-title {
-  font-size: 28rpx;
-  font-weight: 950;
-  letter-spacing: 1rpx;
+  font-size: 30rpx;
+  font-weight: 600;
 }
 
 .calendar-week-row {
-  margin-top: 20rpx;
+  display: flex;
+  padding-bottom: 8rpx;
+  border-bottom: 2rpx solid var(--rule);
 }
 
 .calendar-weekday {
-  width: 14.2857%;
-  color: #8a8e86;
-  font-size: 20rpx;
-  font-weight: 800;
+  flex: 1;
+  color: var(--ink-soft);
+  font-size: 22rpx;
   text-align: center;
 }
 
 .calendar-grid {
-  display: block;
-  margin-top: 8rpx;
+  padding-top: 8rpx;
 }
 
 .calendar-week {
@@ -1409,395 +1299,127 @@
 .calendar-day {
   position: relative;
   display: flex;
-  box-sizing: border-box;
   flex: 1 1 0;
   width: 0;
-  min-width: 0;
-  height: 70rpx;
-  min-height: 70rpx;
+  height: 76rpx;
   align-items: center;
   justify-content: center;
-  border: 5rpx solid transparent;
-  border-radius: 15rpx;
-  background: transparent;
-  color: #333832;
-  font-size: 24rpx;
-  font-weight: 850;
-  line-height: 1;
+  border-radius: 50%;
+  font-size: 26rpx;
 }
 
 .calendar-day.blank {
   visibility: hidden;
 }
 
-.calendar-day.has-record {
-  background: rgba(70, 116, 87, 0.14);
-  color: #315c42;
-}
-
 .calendar-day.today {
-  border-color: rgba(198, 146, 85, 0.42);
+  color: var(--brand);
+  font-weight: 600;
 }
 
-.calendar-day.selected {
-  border-color: #171917;
-  background: #171917;
-  color: #fff;
+.calendar-day text {
+  width: 60rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  text-align: center;
+  border-radius: 50%;
+}
+
+.calendar-day.selected text {
+  background: var(--brand);
+  color: #ffffff;
 }
 
 .calendar-record-dot {
   position: absolute;
-  left: 50%;
-  bottom: 5rpx;
-  width: 7rpx;
-  height: 7rpx;
-  border-radius: 999rpx;
-  background: #4f9366;
-  transform: translateX(-50%);
+  bottom: 4rpx;
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: var(--brand);
 }
 
-.calendar-day.selected .calendar-record-dot {
-  background: #9ee0ad;
-}
-
-.calendar-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 12rpx;
-  color: #747a72;
-  font-size: 20rpx;
-}
-
-.calendar-legend-dot {
-  width: 12rpx;
-  height: 12rpx;
-  margin-right: 8rpx;
-  border-radius: 999rpx;
-  background: #4f9366;
-}
+/* ---------- 选菜弹层 ---------- */
 
 .menu-sheet {
-  box-sizing: border-box;
-  width: 100%;
   max-height: 82vh;
-  border-radius: 28rpx 28rpx 0 0;
-  background: #f8f6ef;
-  box-shadow: 0 -24rpx 70rpx rgba(0, 0, 0, 0.18);
-  padding: 24rpx 20rpx calc(28rpx + env(safe-area-inset-bottom));
-}
-
-.menu-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18rpx;
-  padding: 2rpx 4rpx 18rpx;
+  padding: 28rpx 32rpx calc(28rpx + env(safe-area-inset-bottom));
 }
 
 .menu-filter-row {
   display: flex;
-  gap: 10rpx;
-  margin-bottom: 18rpx;
+  gap: 12rpx;
+  padding-bottom: 16rpx;
 }
 
 .menu-filter-chip {
-  box-sizing: border-box;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 56rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.1);
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.62);
-  color: #697169;
-  font-size: 22rpx;
-  font-weight: 900;
-  line-height: 56rpx;
-  padding: 0;
+  height: 60rpx;
+  padding: 0 24rpx;
+  border-radius: 30rpx;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 26rpx;
+  line-height: 60rpx;
 }
 
 .menu-filter-chip.selected {
-  border-color: #171917;
-  background: #171917;
-  color: #fff;
-}
-
-.sheet-close {
-  flex: 0 0 auto;
-  display: grid;
-  width: 58rpx;
-  height: 58rpx;
-  min-width: 58rpx;
-  max-width: 58rpx;
-  place-items: center;
-  border-radius: 999rpx;
-  background: rgba(22, 24, 23, 0.08);
-  color: #171917;
-  font-size: 34rpx;
-  font-weight: 900;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
 }
 
 .menu-list {
   max-height: 62vh;
 }
 
-.menu-card-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14rpx;
-}
-
-.menu-manager,
-.menu-library {
-  margin-top: 16rpx;
-  padding: 20rpx;
-}
-
-.recipe-row {
-  display: flex;
-  gap: 12rpx;
-  margin-top: 18rpx;
-}
-
-.recipe-input {
-  box-sizing: border-box;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 76rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.12);
-  border-radius: 14rpx;
-  background: rgba(255, 255, 255, 0.7);
-  color: #171917;
-  font-size: 26rpx;
-  padding: 0 18rpx;
-}
-
-.recipe-btn {
-  flex: 0 0 126rpx;
-  width: 126rpx;
-  min-height: 76rpx;
-  font-size: 25rpx;
-}
-
-.managed-dish {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  margin-top: 12rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.09);
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.58);
-  padding: 14rpx;
-}
-
-.managed-thumb {
-  width: 118rpx;
-  height: 96rpx;
-  border-radius: 16rpx;
-  line-height: 96rpx;
-  font-size: 36rpx;
-}
-
-.managed-ingredients {
-  margin-top: 6rpx;
-  color: #6d756e;
-  font-size: 22rpx;
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.managed-dish .order-name,
-.managed-dish .subtitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.source-btn {
-  width: 72rpx;
-  min-height: 50rpx;
-  border-radius: 999rpx;
-  background: rgba(70, 116, 87, 0.12);
-  color: #467457;
-  font-size: 22rpx;
-  font-weight: 900;
-}
-
-.delete-menu-btn {
-  display: grid;
-  box-sizing: border-box;
-  flex: 0 0 56rpx;
-  width: 56rpx;
-  min-width: 56rpx;
-  max-width: 56rpx;
-  height: 56rpx;
-  min-height: 56rpx;
-  max-height: 56rpx;
-  place-items: center;
-  border: 1rpx solid rgba(227, 90, 70, 0.22);
-  border-radius: 10rpx;
-  background: rgba(227, 90, 70, 0.08);
-  color: #d84a2b;
-  font-size: 24rpx;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.bottom-tabs {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
-  display: flex;
-  border-top: 1rpx solid rgba(22, 24, 23, 0.12);
-  background: rgba(248, 246, 239, 0.98);
-  box-shadow: 0 -10rpx 30rpx rgba(36, 31, 24, 0.08);
-  padding: 8rpx 20rpx calc(10rpx + env(safe-area-inset-bottom));
-}
-
-.bottom-tab {
-  position: relative;
-  display: grid;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 88rpx;
-  place-items: center;
-  align-content: center;
-  border-radius: 12rpx;
-  color: #66716a;
-  font-size: 22rpx;
-  font-weight: 900;
-  line-height: 1.15;
-}
-
-.bottom-tab.active {
-  background: rgba(23, 25, 23, 0.06);
-  color: #171917;
-}
-
-.bottom-tab.active::before {
-  content: "";
-  position: absolute;
-  top: 6rpx;
-  left: 50%;
-  width: 34rpx;
-  height: 5rpx;
-  border-radius: 999rpx;
-  background: #171917;
-  transform: translateX(-50%);
-}
-
-.tab-icon {
-  display: grid;
-  width: 36rpx;
-  height: 36rpx;
-  place-items: center;
-  margin-bottom: 5rpx;
-  border-radius: 11rpx;
-  background: rgba(22, 24, 23, 0.08);
-  color: inherit;
-  font-size: 20rpx;
-}
-
-.bottom-tab.active .tab-icon {
-  background: #171917;
-  color: #fff;
-}
-
 .menu-card {
-  display: block;
-  box-sizing: border-box;
-  width: calc(50% - 7rpx);
-  min-width: 0;
-  overflow: hidden;
-  border: 1rpx solid rgba(22, 24, 23, 0.08);
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.76);
-  padding: 0;
-  text-align: left;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 20rpx;
+  padding: 16rpx 0;
+  border-bottom: 2rpx solid var(--rule);
 }
 
 .menu-card-image {
-  display: grid;
-  width: 100%;
-  height: 168rpx;
-  place-items: center;
-  background: linear-gradient(135deg, #efd7a7, #d9eadc);
-  color: #171917;
-  font-size: 38rpx;
-  font-weight: 950;
-}
-
-.menu-card.selected {
-  border-color: rgba(70, 116, 87, 0.28);
-  background: rgba(70, 116, 87, 0.08);
+  width: 112rpx;
+  height: 112rpx;
+  flex: none;
+  border-radius: 16rpx;
+  background: var(--surface-2);
 }
 
 .menu-card-body {
-  padding: 14rpx;
+  flex: 1;
+  min-width: 0;
 }
 
 .menu-card-title {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #171917;
-  font-size: 26rpx;
-  font-weight: 950;
-  line-height: 1.22;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  font-size: 30rpx;
+  font-weight: 500;
 }
 
-.menu-card-meta {
-  overflow: hidden;
-  margin-top: 6rpx;
-  color: #6d756e;
-  font-size: 20rpx;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-card-action {
-  margin-top: 12rpx;
-  border-radius: 999rpx;
-  background: #171917;
-  color: #fff;
-  font-size: 23rpx;
-  font-weight: 900;
-  line-height: 1;
-  padding: 13rpx 0;
-  text-align: center;
-}
-
-.menu-card.selected .menu-card-action {
-  background: rgba(70, 116, 87, 0.14);
-  color: #467457;
-}
-
-.detail-mask {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 70;
+.menu-card-check {
   display: flex;
-  align-items: flex-end;
-  background: rgba(16, 17, 15, 0.42);
+  width: 64rpx;
+  height: 64rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  transition: background-color 160ms ease-out;
 }
+
+.menu-card.selected .menu-card-check {
+  background: var(--brand);
+}
+
+/* ---------- 菜的详情 ---------- */
 
 .dish-detail-sheet {
-  box-sizing: border-box;
-  width: 100%;
   max-height: 88vh;
   overflow: hidden;
-  border-radius: 30rpx 30rpx 0 0;
-  background: #f8f6ef;
-  box-shadow: 0 -30rpx 80rpx rgba(0, 0, 0, 0.22);
 }
 
 .detail-scroll {
@@ -1806,195 +1428,127 @@
 
 .detail-hero {
   position: relative;
-  height: 360rpx;
-  overflow: hidden;
-  background: #ece7db;
 }
 
 .detail-hero-image {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 420rpx;
+  background: var(--surface-2);
 }
 
 .detail-close {
   position: absolute;
-  right: 20rpx;
   top: 20rpx;
-  background: rgba(248, 246, 239, 0.88);
+  right: 20rpx;
+  width: 72rpx;
+  height: 72rpx;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--surface);
 }
 
 .detail-content {
-  padding: 24rpx 22rpx calc(34rpx + env(safe-area-inset-bottom));
+  padding: 28rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));
 }
 
 .detail-title-row {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
+  gap: 16rpx;
 }
 
 .detail-title-main {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
 .detail-name {
-  color: #171917;
-  font-size: 38rpx;
-  font-weight: 950;
-  line-height: 1.15;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.detail-meal-inline {
-  display: flex;
-  flex: 0 0 auto;
-  margin-left: 12rpx;
-}
-
-.detail-meal-inline .meal-square + .meal-square {
-  margin-left: 6rpx;
-}
-
-.detail-title-row > .pill {
-  flex: 0 0 auto;
-  margin-left: 12rpx;
+  font-size: 42rpx;
+  font-weight: 700;
 }
 
 .detail-note {
   margin-top: 16rpx;
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.58);
-  color: #4d554f;
-  font-size: 25rpx;
-  line-height: 1.5;
-  padding: 18rpx;
+  color: var(--ink-soft);
+  font-size: 26rpx;
 }
 
 .detail-section {
-  margin-top: 24rpx;
-}
-
-.detail-refresh-note,
-.detail-refresh-button {
-  margin-top: 12rpx;
-  border-radius: 14rpx;
-  background: rgba(70, 116, 87, 0.1);
-  color: #3f674e;
-  font-size: 23rpx;
-  font-weight: 800;
-}
-
-.detail-refresh-note {
-  padding: 14rpx 16rpx;
-}
-
-.detail-refresh-button {
-  min-height: 64rpx;
+  margin-top: 32rpx;
 }
 
 .ingredient-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 10rpx;
+  gap: 12rpx;
   margin-top: 12rpx;
 }
 
 .ingredient-tag {
+  padding: 6rpx 18rpx;
   border-radius: 999rpx;
-  background: rgba(70, 116, 87, 0.1);
-  color: #3f674e;
-  font-size: 23rpx;
-  font-weight: 800;
-  padding: 10rpx 14rpx;
+  background: var(--surface-2);
+  font-size: 26rpx;
+}
+
+.detail-refresh-note {
+  color: var(--ink-soft);
+  font-size: 24rpx;
 }
 
 .step-card {
   display: flex;
-  gap: 14rpx;
-  margin-top: 14rpx;
-  border: 1rpx solid rgba(22, 24, 23, 0.08);
-  border-radius: 16rpx;
-  background: rgba(255, 255, 255, 0.58);
-  padding: 14rpx;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--rule);
 }
 
 .step-index {
-  flex: 0 0 auto;
-  display: grid;
-  width: 42rpx;
-  height: 42rpx;
-  place-items: center;
-  border-radius: 999rpx;
-  background: #171917;
-  color: #fff;
-  font-size: 22rpx;
-  font-weight: 950;
+  display: flex;
+  width: 44rpx;
+  height: 44rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 24rpx;
+  font-weight: 700;
 }
 
 .step-body {
+  flex: 1;
   min-width: 0;
-  flex: 1 1 auto;
 }
 
 .step-image {
   display: block;
   width: 100%;
-  height: auto;
   max-height: 560rpx;
   margin-bottom: 12rpx;
-  overflow: hidden;
-  border-radius: 14rpx;
-  background: #ece7db;
-}
-
-.wish-step-preview {
-  display: grid;
-  gap: 10rpx;
-  margin-top: 10rpx;
-}
-
-.wish-step-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12rpx;
-  border-radius: 12rpx;
-  background: rgba(255, 255, 255, 0.58);
-  padding: 12rpx;
-}
-
-.wish-step-index {
-  display: grid;
-  flex: 0 0 34rpx;
-  width: 34rpx;
-  height: 34rpx;
-  place-items: center;
-  border-radius: 999rpx;
-  background: #171917;
-  color: #fff;
-  font-size: 19rpx;
-  font-weight: 950;
-  line-height: 34rpx;
-  text-align: center;
-}
-
-.wish-step-text {
-  min-width: 0;
-  flex: 1 1 auto;
-  color: #3f4641;
-  font-size: 24rpx;
-  line-height: 1.55;
+  border-radius: 16rpx;
 }
 
 .step-text {
-  color: #3f4641;
-  font-size: 25rpx;
-  line-height: 1.55;
+  font-size: 28rpx;
+  line-height: 1.7;
 }
 
 .detail-source {
   margin-top: 24rpx;
+}
+
+/* style v2 sizes every button through `button:not([size=mini])`; naming the element keeps these icon buttons round. */
+button.topbar-settings,
+button.detail-close {
+  width: 72rpx;
+}
+
+button.calendar-trigger,
+button.sheet-close,
+button.remove-btn,
+button.calendar-month-btn {
+  width: 88rpx;
 }

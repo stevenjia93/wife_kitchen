@@ -63,3 +63,7 @@ WECHAT_SESSION_DAYS=30
 ```
 
 运行 `npm run migrate` 会按文件名顺序执行 `server/migrations/` 下的幂等迁移。旧家庭首次升级时，已在设备中保存家庭码的登录用户会认领该家庭；认领后其他成员必须通过邀请加入。
+
+## 下单提醒
+
+老婆确认下单后，服务端通过微信一次性订阅消息提醒家里其他成员。老公在「厨房」页点「开提醒」授权，每授权一次可收一条提醒，可提前攒多次。服务器需要配置 `WECHAT_ORDER_TEMPLATE_ID` 和 `WECHAT_ORDER_TEMPLATE_FIELDS`（见 `.env.example`），并运行 `npm run migrate` 创建 `household_notify_subscriptions` 表。未配置模板时界面只显示“菜单已经同步到厨房”，不会声称已通知。

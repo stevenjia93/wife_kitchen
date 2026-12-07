@@ -13,6 +13,12 @@ const SHARE_TASK_MAX_WAIT_MS = 12 * 60 * 1000;
 const MAX_RECIPE_STEPS = 32;
 const MAX_HOUSEHOLD_COVER_BYTES = 850 * 1024;
 const mealShortLabels = { breakfast: "早", lunch: "午", dinner: "晚" };
+/** Icon name per meal; pages pick the -brand / -soft variant from it. */
+const mealIcons = { breakfast: "sunrise", lunch: "sun", dinner: "moon" };
+/** How many dish photos the order summary stacks per meal before showing "+N". */
+const SUMMARY_THUMB_LIMIT = 3;
+/** Drawn plate for dishes without their own photo; a stock photo of a different dish misleads. */
+const DISH_PLACEHOLDER_IMAGE = "/assets/icons/plate.svg";
 
 const {
   STORAGE_KEY,
@@ -93,6 +99,10 @@ Page({
     wifeMeals: [],
     husbandMeals: [],
     shoppingGroups: [],
+    shoppingLeft: 0,
+    notifyTemplateId: "",
+    notifyCredits: 0,
+    notifyText: "",
     photos: []
   },
 
@@ -220,7 +230,7 @@ Page({
       householdId: this.data.householdId,
       payload: compactStateForStorage(this.state, { stripLocalPhotoPaths: true })
     });
-    this.setData({ status: `在线同步：${this.data.householdName}` });
+    this.setData({ status: "已同步，两边都看得到" });
   },
 
   refreshView() {
@@ -260,9 +270,8 @@ Page({
       .map((dish) => this.buildManagedDish(dish));
 
     this.setData({
-      brandMark: activeTab === "husband" ? "厨" : activeTab === "menu" ? "菜" : "点",
-      navTitle: activeTab === "husband" ? "老公厨房" : activeTab === "menu" ? "管理菜单" : "老婆点菜",
-      navSubtitle: this.data.householdId ? this.data.status : this.data.authLoading ? "正在验证微信身份" : "创建家庭或接受邀请后开始点菜",
+      navTitle: this.data.householdName || "老婆点菜老公做",
+      navSubtitle: this.data.householdId ? this.data.status : this.data.authLoading ? "正在认人…" : "先建个家，或者点开他发来的邀请",
       householdCover: this.state.householdCover || "",
       hasHouseholdCover: Boolean(this.state.householdCover),
       coverActionText: this.state.householdCover ? "换封面" : "加封面",
@@ -272,18 +281,19 @@ Page({
       showOrderConfirmation: activeTab === "wife" && plan.submitted,
       showPhotoPanel: activeTab === "wife",
       dateTitle: dayLabel(dateKey),
-      dateMeta: buildDateMeta(dateKey, plan, pending, elapsed),
+      dateMeta: buildDateMeta(dateKey, plan, pending),
       meal: activeMeal,
       featuredIndex,
       editable: isEditableDate(dateKey),
       canSubmit: isEditableDate(dateKey) && !pending.length,
       pendingText: pending.map((meal) => mealLabels[meal]).join("、"),
-      orderStatus: plan.submitted ? `已下单 ${formatTime(plan.submittedAt)}` : pending.length ? "还有餐次未决定" : "可以下单了",
+      orderStatus: plan.submitted ? `${formatTime(plan.submittedAt)} 定好了` : pending.length ? `${pending.map((meal) => mealLabels[meal]).join("、")}还没想好` : "都想好了",
       submittedTimeText: formatTime(plan.submittedAt),
       confirmationItemCount: selectedDishCount(plan) + wishCount(plan),
       mealTabs: visibleMealKeys.map((meal) => ({
         key: meal,
         label: mealLabels[meal],
+        icon: mealIcons[meal],
         active: activeMeal === meal,
         skipped: plan.skipped[meal],
         elapsed: elapsedSet.has(meal),
@@ -319,28 +329,32 @@ Page({
       husbandMeals: this.buildHusbandMeals(plan, elapsedSet, visibleMealKeys),
       canViewOrder: orderVisible,
       canViewMenu: orderVisible || hasMenuDraft,
-      kitchenStatus: orderVisible ? "按餐次看菜、原料和做法。" : hasMenuDraft ? "这是当前草稿菜单，可以继续调整。" : "还没有设定菜单。",
+      kitchenStatus: orderVisible ? "她定好了，点开菜看做法" : hasMenuDraft ? "她还在挑，先别急着买菜" : "今天还没点菜",
+      shoppingEmptyText: orderVisible ? "今天不用买菜。" : "她定好菜单后，这里会列出要买的。",
       shoppingGroups: groupedShoppingList(shopping).map((group) => ({
         group: group.group,
         items: group.items.map((item) => ({
           ...item,
+          checked: Boolean(this.state.checkedItems[dateKey]?.[item.key]),
           amountText: formatShoppingAmount(item),
           sourcesText: Array.from(new Set(item.dishes)).join("、")
         }))
       })),
+      shoppingLeft: shopping.filter((item) => !this.state.checkedItems[dateKey]?.[item.key]).length,
+      notifyText: (this.notifyResults && this.notifyResults[dateKey]) || "",
       photoCount: photos.length,
       analyzedCount: photos.filter((photo) => photo.analysisStatus === "done" && photo.analysis).length,
       canUploadPhotos: canUploadMealPhotos(this.state, plan, dateKey),
       showUploadButton: isEditableDate(dateKey),
       photoPanelSubtitle: photos.length
-        ? "重新上传只保留最新一张，并替换当前照片。"
-        : "拍一张整桌照，先识别菜品并估算热量。",
+        ? "再拍一张会替换掉这张"
+        : "吃之前拍一张，顺便估估热量",
       uploadPhotoText: photoBusy
-        ? "照片处理中"
+        ? "正在看照片…"
         : photos.length
-          ? "重新上传整桌照"
-          : "上传整桌照",
-      uploadPhotoHint: "先展示热量识别，随后自动生成分享图",
+          ? "换一张"
+          : "拍整桌",
+      uploadPhotoHint: "估完热量会顺手做一张手账图",
       photos
     });
   },
@@ -390,7 +404,8 @@ Page({
       id: dish.id,
       name: dish.name,
       note: dish.note || "按家里口味调整。",
-      meta: `${dish.category} · ${dish.time} 分钟 · ${dish.difficulty}`,
+      category: dish.category,
+      minutes: dish.time,
       imageSrc: dishImageSrc(dish),
       imageInitial: dish.name.slice(0, 1),
       ingredientText: (dish.ingredients || []).map(formatIngredient).slice(0, 6).join("、"),
@@ -406,7 +421,8 @@ Page({
         ? {
             id,
             name: dish.name,
-            meta: (dish.ingredients || []).map(formatIngredient).slice(0, 4).join("、") || dish.category,
+            minutes: dish.time || 20,
+            ingredientCount: (dish.ingredients || []).length,
             imageSrc: dishImageSrc(dish),
             imageInitial: dish.name.slice(0, 1),
             canRemove: true,
@@ -414,14 +430,23 @@ Page({
           }
         : null;
     }).filter(Boolean);
-    const wishes = wishesForMeal(plan, meal).map((wish) => ({
-      id: wish.id,
-      name: wish.name,
-      meta: wishStatusText(wish),
-      imageInitial: "愿",
-      canRemove: false,
-      meal
-    }));
+    const wishes = wishesForMeal(plan, meal).map((wish) => {
+      const view = this.buildWishView(wish);
+      return {
+        id: wish.id,
+        name: view.recipeName,
+        meta: view.hasRecipe ? `许愿「${wish.name}」` : view.statusText,
+        wishTag: view.hasRecipe ? "下厨房推荐" : "",
+        imageSrc: view.imageSrc,
+        imageInitial: "愿",
+        canRemove: false,
+        isWish: true,
+        searching: view.searching,
+        hasRecipe: view.hasRecipe,
+        recipeReady: view.recipeReady,
+        meal
+      };
+    });
     return [...dishes, ...wishes];
   },
 
@@ -429,26 +454,36 @@ Page({
     return visibleMealKeys.map((meal) => {
       const ids = plan[meal] || [];
       const wishes = wishesForMeal(plan, meal);
+      const items = ids.map((id) => {
+        const dish = getDish(this.state, id);
+        return dish
+          ? {
+              id,
+              name: dish.name,
+              imageSrc: dishImageSrc(dish),
+              imageInitial: dish.name.slice(0, 1),
+              ingredientText: (dish.ingredients || []).map(formatIngredient).slice(0, 5).join("、"),
+              meal
+            }
+          : null;
+      }).filter(Boolean);
+      const wishViews = wishes.map((wish) => this.buildWishView(wish));
+      const thumbs = [
+        ...items.map((item) => ({ id: item.id, imageSrc: item.imageSrc, isWish: false })),
+        ...wishViews.map((wish) => ({ id: wish.id, imageSrc: wish.imageSrc, isWish: true }))
+      ];
       return {
         meal,
         label: mealLabels[meal],
+        icon: mealIcons[meal],
         skipped: plan.skipped[meal],
         elapsed: elapsedSet.has(meal),
         empty: !ids.length && !wishes.length,
-        items: ids.map((id) => {
-          const dish = getDish(this.state, id);
-          return dish
-            ? {
-                id,
-                name: dish.name,
-                imageSrc: dishImageSrc(dish),
-                imageInitial: dish.name.slice(0, 1),
-                ingredientText: (dish.ingredients || []).map(formatIngredient).slice(0, 5).join("、"),
-                meal
-              }
-            : null;
-        }).filter(Boolean),
-        wishes: wishes.map((wish) => this.buildWishView(wish))
+        count: thumbs.length,
+        thumbs: thumbs.slice(0, SUMMARY_THUMB_LIMIT),
+        moreCount: Math.max(0, thumbs.length - SUMMARY_THUMB_LIMIT),
+        items,
+        wishes: wishViews
       };
     });
   },
@@ -460,6 +495,7 @@ Page({
       return {
         meal,
         label: mealLabels[meal],
+        icon: mealIcons[meal],
         skipped: plan.skipped[meal],
         elapsed: elapsedSet.has(meal),
         empty: !ids.length && !wishes.length,
@@ -476,7 +512,8 @@ Page({
             imageInitial: dish.name.slice(0, 1),
             sourceUrl: dish.sourceUrl || "",
             note: dish.note || "按家里口味调整。",
-            detailMeta: `${dish.time || 20} 分钟 · ${(dish.ingredients || []).length} 样原料`,
+            minutes: dish.time || 20,
+            ingredientCount: (dish.ingredients || []).length,
             ingredients: (dish.ingredients || []).map(formatIngredient),
             ingredientsText: (dish.ingredients || []).map(formatIngredient).join("、"),
             steps: (dish.steps || []).slice(0, 5),
@@ -503,6 +540,7 @@ Page({
       hasRecipe: Boolean(recipe.name || recipe.sourceUrl),
       recipeReady: ingredients.length > 0 && steps.length > 0,
       recipeName: recipe.name || wish.name,
+      imageSrc: imageSrcFromRaw(recipe.imageUrl || recipe.image),
       sourceUrl: recipe.sourceUrl || "",
       ratingText: recipe.searchRating ? `评分 ${recipe.searchRating}` : "",
       cookedText: recipe.searchCookedCount ? `${recipe.searchCookedCount} 人做过` : "",
@@ -520,7 +558,9 @@ Page({
     return {
       id: dish.id,
       name: dish.name,
-      meta: `${dish.category || "家常菜"} · ${dish.time || 20} 分钟 · ${(dish.meals || []).map((meal) => mealLabels[meal]).join("/")}`,
+      category: dish.category || "家常菜",
+      minutes: dish.time || 20,
+      mealText: (dish.meals || []).map((meal) => mealShortLabels[meal]).join(" "),
       imageSrc: dishImageSrc(dish),
       imageInitial: dish.name.slice(0, 1),
       ingredientText: (dish.ingredients || []).map(formatIngredient).slice(0, 6).join("、") || "还没有原料清单",
@@ -683,7 +723,7 @@ Page({
       title: `删除“${household.name}”？`,
       content: "确认删除后，该家庭及其中的菜单、点餐记录和图片记录都会消失，且无法恢复。",
       confirmText: "确认删除",
-      confirmColor: "#d84a2b",
+      confirmColor: "#b6341f",
       cancelText: "取消",
       success: (result) => {
         if (result.confirm) this.confirmDeleteHousehold(household);
@@ -738,13 +778,14 @@ Page({
         householdId: household.id,
         householdName: household.name,
         householdRole: household.role || "member",
-        status: `在线同步：${household.name}`,
+        status: "已同步，两边都看得到",
         syncing: false
       });
       this.refreshView();
       this.hydrateMealPhotosForDate(this.data.dateKey);
       if (!payload.payload) await this.saveRemoteState();
       this.prepareHouseholdInvite();
+      this.loadOrderNotifyStatus();
       if (!options.silent) showToast(`已进入${household.name}`, "success");
     } catch (error) {
       this.setData({ syncing: false, status: "连接失败" });
@@ -767,6 +808,40 @@ Page({
     }
   },
 
+  async loadOrderNotifyStatus() {
+    if (!this.data.householdId) return;
+    try {
+      const payload = await requestApi("/api/order-notify", { action: "status", householdId: this.data.householdId });
+      this.setData({ notifyTemplateId: payload.templateId || "", notifyCredits: payload.credits || 0 });
+    } catch (error) {
+      console.warn("下单提醒状态读取失败", { message: error.message });
+      this.setData({ notifyTemplateId: "", notifyCredits: 0 });
+    }
+  },
+
+  /** Must stay synchronous up to wx.requestSubscribeMessage: WeChat only allows it inside a tap. */
+  subscribeOrderNotify() {
+    const templateId = this.data.notifyTemplateId;
+    if (!templateId) return showToast("下单提醒还没开通");
+    wx.requestSubscribeMessage({
+      tmplIds: [templateId],
+      success: async (result) => {
+        if (result[templateId] !== "accept") return showToast("这次没开，下次也可以再点");
+        try {
+          const payload = await requestApi("/api/order-notify", {
+            action: "subscribe",
+            householdId: this.data.householdId
+          });
+          this.setData({ notifyCredits: payload.credits || 0 });
+          showToast("好，她下单就提醒你", "success");
+        } catch (error) {
+          showToast(error.message || "提醒没开成");
+        }
+      },
+      fail: (error) => showToast(error.errMsg || "提醒没开成")
+    });
+  },
+
   leaveHousehold() {
     wx.removeStorageSync(HOUSEHOLD_KEY);
     this.activeStateStorageKey = null;
@@ -776,6 +851,9 @@ Page({
       householdName: "",
       householdRole: "member",
       inviteReady: false,
+      mealSettingsOpen: false,
+      notifyTemplateId: "",
+      notifyCredits: 0,
       status: "请选择或创建家庭"
     });
     this.refreshView();
@@ -860,6 +938,12 @@ Page({
     this.setData({ meal: event.currentTarget.dataset.meal || "dinner", featuredIndex: 0 }, () => this.refreshView());
   },
 
+  /** Summary rows sit below the fold, so picking one also brings its meal tab back into view. */
+  jumpToMeal(event) {
+    this.selectMeal(event);
+    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+  },
+
   openMealSettings() {
     this.setData({ mealSettingsOpen: true });
   },
@@ -904,7 +988,7 @@ Page({
     if (!mealOrder.includes(meal)) return;
     const current = normalizeMealKeys(this.state.preferredMeals);
     const selected = current.includes(meal);
-    if (selected && current.length === 1) return showToast("至少保留一个常用餐次");
+    if (selected && current.length === 1) return showToast("至少留一顿吧");
     this.state.preferredMeals = selected
       ? current.filter((item) => item !== meal)
       : mealOrder.filter((item) => current.includes(item) || item === meal);
@@ -916,7 +1000,7 @@ Page({
   },
 
   toggleSkip() {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const plan = ensurePlan(this.state, this.data.dateKey);
     const meal = this.data.meal;
     plan.skipped[meal] = !plan.skipped[meal];
@@ -932,7 +1016,7 @@ Page({
   },
 
   reopenElapsedMeal() {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const plan = ensurePlan(this.state, this.data.dateKey);
     plan.reopened[this.data.meal] = true;
     markPlanDraft(plan);
@@ -963,8 +1047,8 @@ Page({
   },
 
   openMenuSheet() {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
-    if (this.data.activeMealSkipped) return showToast("这餐已跳过，先恢复点餐");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
+    if (this.data.activeMealSkipped) return showToast("这顿说好不吃了，先点「还是要吃」");
     this.setData({ menuOpen: true, menuMealFilter: "all" }, () => this.refreshView());
   },
 
@@ -979,12 +1063,12 @@ Page({
   },
 
   addDishFromMenu(event) {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const dishId = event.currentTarget.dataset.id;
     const dish = getDish(this.state, dishId);
     if (!dish) return;
     const plan = ensurePlan(this.state, this.data.dateKey);
-    if (plan.skipped[this.data.meal]) return showToast("这餐已跳过，先恢复点餐");
+    if (plan.skipped[this.data.meal]) return showToast("这顿说好不吃了，先点「还是要吃」");
     if (!plan[this.data.meal].includes(dishId)) {
       plan[this.data.meal].push(dishId);
       markPlanDraft(plan);
@@ -1056,12 +1140,17 @@ Page({
     }
   },
 
+  openPickDetail(event) {
+    if (event.currentTarget.dataset.wish) return this.openWishDetail(event);
+    return this.openDishDetail(event);
+  },
+
   openWishDetail(event) {
     const found = this.findWishLocation(event.currentTarget.dataset.id);
     if (!found?.wish?.recipe) return showToast("做法还在整理中");
     const dish = dishFromRecipe(found.wish.recipe, found.wish.name);
     dish.meals = [found.wish.meal];
-    dish.note = found.wish.recipe.note || "根据高分菜谱整理的家庭参考做法。";
+    dish.note = found.wish.recipe.note || "根据下厨房菜谱整理的家庭参考做法。";
     dish.guideSource = found.wish.recipe.guideSource || "";
     this.setData({ detailOpen: true, detailDish: this.buildDishDetail(dish, { canEditMeals: false }) });
   },
@@ -1088,11 +1177,11 @@ Page({
   noop() {},
 
   addDish() {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const dish = this.data.activeDish;
     if (!dish) return;
     const plan = ensurePlan(this.state, this.data.dateKey);
-    if (plan.skipped[this.data.meal]) return showToast("这餐已跳过，先恢复点餐");
+    if (plan.skipped[this.data.meal]) return showToast("这顿说好不吃了，先点「还是要吃」");
     if (!plan[this.data.meal].includes(dish.id)) {
       plan[this.data.meal].push(dish.id);
       markPlanDraft(plan);
@@ -1102,7 +1191,7 @@ Page({
   },
 
   removeDish(event) {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const dishId = event.currentTarget.dataset.id;
     const meal = event.currentTarget.dataset.meal || this.data.meal;
     const plan = ensurePlan(this.state, this.data.dateKey);
@@ -1112,13 +1201,13 @@ Page({
   },
 
   randomDish() {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const dishes = this.filteredDishes();
-    if (!dishes.length) return showToast("这个餐次暂无可选菜");
+    if (!dishes.length) return showToast("这顿还没有能选的菜");
     const index = Math.floor(Math.random() * dishes.length);
     const dish = dishes[index];
     const plan = ensurePlan(this.state, this.data.dateKey);
-    if (plan.skipped[this.data.meal]) return showToast("这餐已跳过，先恢复点餐");
+    if (plan.skipped[this.data.meal]) return showToast("这顿说好不吃了，先点「还是要吃」");
     if (!plan[this.data.meal].includes(dish.id)) {
       plan[this.data.meal].push(dish.id);
       markPlanDraft(plan);
@@ -1140,7 +1229,7 @@ Page({
 
   async importRecipe() {
     const input = String(this.data.recipeInput || "").trim();
-    if (!input) return showToast("输入下厨房链接或菜名");
+    if (!input) return showToast("贴个下厨房链接，或者写个菜名");
     this.setData({ recipeLoading: true });
     try {
       const isUrl = /^https?:\/\//i.test(input);
@@ -1190,7 +1279,7 @@ Page({
       title: "删除这道菜？",
       content: `将从我的菜单移除「${dishName}」，并从已有点菜草稿里清掉。`,
       confirmText: "删除",
-      confirmColor: "#d84a2b",
+      confirmColor: "#b6341f",
       cancelText: "取消",
       success: (result) => {
         if (!result.confirm) return;
@@ -1209,9 +1298,9 @@ Page({
 
   addWish() {
     const name = this.data.wishName.trim();
-    if (!name) return showToast("先输入想吃的菜名");
+    if (!name) return showToast("想吃啥？先写个菜名");
     const plan = ensurePlan(this.state, this.data.dateKey);
-    if (plan.skipped[this.data.meal]) return showToast("这餐已跳过，先恢复点餐");
+    if (plan.skipped[this.data.meal]) return showToast("这顿说好不吃了，先点「还是要吃」");
     if (wishesForMeal(plan, this.data.meal).some((wish) => wish.name === name)) {
       return showToast("这道许愿菜已经点过了");
     }
@@ -1307,7 +1396,7 @@ Page({
     found.wish.searchStartedAt = "";
     markPlanDraft(found.plan);
     this.persistState();
-    showToast(`已标记这次不做：${found.wish.name}`);
+    showToast(`好，${found.wish.name}这次先不做`);
   },
 
   acceptWish(event) {
@@ -1316,7 +1405,7 @@ Page({
     const dish = dishFromRecipe(found.wish.recipe, found.wish.name);
     dish.meals = [found.wish.meal];
     dish.difficulty = "挑战菜";
-    dish.note = found.wish.note ? `老婆许愿：${found.wish.note}` : "老婆许愿菜，按下厨房高分参考尝试。";
+    dish.note = found.wish.note ? `老婆许愿：${found.wish.note}` : "老婆许愿菜，按下厨房做法尝试。";
     const existing = activeDishes(this.state).find(
       (item) => item.name === dish.name || (item.sourceUrl && item.sourceUrl === dish.sourceUrl)
     );
@@ -1327,11 +1416,11 @@ Page({
     found.plan.wishes = found.plan.wishes.filter((wish) => wish.id !== found.wish.id);
     markPlanDraft(found.plan);
     this.persistState();
-    showToast(`已接招：${dish.name}`, "success");
+    showToast(`已加进菜单：${dish.name}`, "success");
   },
 
   submitOrder() {
-    if (!isEditableDate(this.data.dateKey)) return showToast("历史日期只能查看");
+    if (!isEditableDate(this.data.dateKey)) return showToast("过去的日子就不改啦");
     const plan = ensurePlan(this.state, this.data.dateKey);
     const preferredMeals = normalizeMealKeys(this.state.preferredMeals);
     applyPreferredMealSkips(plan, preferredMeals);
@@ -1340,10 +1429,64 @@ Page({
     plan.submitted = true;
     plan.submittedAt = new Date().toISOString();
     plan.notificationUnread = true;
+    this.persistState({ remote: false });
+    this.notifyKitchen(this.data.dateKey);
+  },
+
+  async notifyKitchen(dateKey) {
+    this.notifyResults = this.notifyResults || {};
+    this.notifyResults[dateKey] = "正在告诉他…";
+    this.refreshView();
+    try {
+      clearTimeout(this.remoteSaveTimer);
+      await this.saveRemoteState();
+      const result = await requestApi("/api/order-notify", {
+        action: "notify",
+        householdId: this.data.householdId,
+        dateKey
+      });
+      this.notifyResults[dateKey] = !result.enabled
+        ? "菜单已经同步到厨房"
+        : result.sent
+          ? "已经提醒他啦"
+          : "他还没开下单提醒，喊他一声吧";
+    } catch (error) {
+      this.notifyResults[dateKey] = `提醒没发出去：${error.message || "网络不太好"}`;
+    }
+    this.refreshView();
+  },
+
+  toggleShoppingItem(event) {
+    const key = String(event.currentTarget.dataset.key || "");
+    if (!key) return;
+    const dateKey = this.data.dateKey;
+    ensurePlan(this.state, dateKey);
+    const checked = this.state.checkedItems[dateKey];
+    if (checked[key]) delete checked[key];
+    else checked[key] = true;
     this.persistState();
   },
 
+  wishMoreActions(event) {
+    const wishId = event.currentTarget.dataset.id;
+    const found = this.findWishLocation(wishId);
+    if (!found) return;
+    const sourceUrl = found.wish.recipe?.sourceUrl || "";
+    const actions = [
+      { label: "换一个做法", run: () => this.retryWishSearch({ currentTarget: { dataset: { id: wishId } } }) },
+      { label: "这次不做", run: () => this.declineWish({ currentTarget: { dataset: { id: wishId } } }) },
+      ...(sourceUrl
+        ? [{ label: "复制下厨房链接", run: () => this.copyRecipeSource({ currentTarget: { dataset: { url: sourceUrl } } }) }]
+        : [])
+    ];
+    wx.showActionSheet({
+      itemList: actions.map((action) => action.label),
+      success: (result) => actions[result.tapIndex].run()
+    });
+  },
+
   editSubmittedOrder() {
+    if (this.notifyResults) delete this.notifyResults[this.data.dateKey];
     const plan = ensurePlan(this.state, this.data.dateKey);
     markPlanDraft(plan);
     this.persistState();
@@ -1355,12 +1498,13 @@ Page({
 
   async copyShoppingList() {
     const plan = ensurePlan(this.state, this.data.dateKey);
-    const shopping = aggregateShoppingList(this.state, plan);
-    if (!shopping.length) return showToast("采购清单为空");
+    const checked = this.state.checkedItems[this.data.dateKey] || {};
+    const shopping = aggregateShoppingList(this.state, plan).filter((item) => !checked[item.key]);
+    if (!shopping.length) return showToast("都买齐了");
     const lines = shopping.map((item) => `${item.name} ${formatShoppingAmount(item)}`);
     try {
       await requirePrivacyAuthorization();
-      wx.setClipboardData({ data: [`${dayLabel(this.data.dateKey)}采购清单`, ...lines].join("\n") });
+      wx.setClipboardData({ data: [`${dayLabel(this.data.dateKey)}还要买`, ...lines].join("\n") });
     } catch (error) {
       showToast(error.message);
     }
@@ -1436,7 +1580,7 @@ Page({
         title: "重新上传照片？",
         content: "新照片会替换上一张，之前的识别结果和分享图也会作废。",
         confirmText: "替换上传",
-        confirmColor: "#d84a2b",
+        confirmColor: "#b6341f",
         cancelText: "保留原图",
         success: (result) => resolve(Boolean(result.confirm)),
         fail: () => resolve(false)
@@ -1867,10 +2011,10 @@ function markPlanDraft(plan) {
   plan.notificationUnread = false;
 }
 
-function buildDateMeta(dateKey, plan, pending, elapsed) {
-  const parts = [dateModeText(dateKey), `${selectedDishCount(plan) + wishCount(plan)} 项已选`];
-  if (elapsed.length) parts.push(`${elapsed.length} 餐已过`);
-  parts.push(pending.length ? `${pending.length} 餐待定` : "当前无需再决定");
+function buildDateMeta(dateKey, plan, pending) {
+  const count = selectedDishCount(plan) + wishCount(plan);
+  const parts = [dateModeText(dateKey), count ? `点了 ${count} 道` : "还没点"];
+  if (pending.length) parts.push(`${pending.length} 顿没想好`);
   return parts.join(" · ");
 }
 
@@ -1963,7 +2107,7 @@ function stripPhotoImages(photo, options = {}) {
 
 function dishImageSrc(dish) {
   const raw = String((dish && (dish.imageUrl || dish.image)) || "").trim();
-  return imageSrcFromRaw(raw) || proxyImageUrl(fallbackImageUrl(dish));
+  return imageSrcFromRaw(raw) || DISH_PLACEHOLDER_IMAGE;
 }
 
 function imageSrcFromRaw(rawValue) {
@@ -1977,26 +2121,6 @@ function imageSrcFromRaw(rawValue) {
 function proxyImageUrl(url) {
   const apiBase = (getApp().globalData.apiBase || "").replace(/\/+$/, "");
   return `${apiBase}/api/proxy-image?url=${encodeURIComponent(url)}`;
-}
-
-function fallbackImageUrl(dish = {}) {
-  const name = String(dish.name || "");
-  if (/粥|汤|羹/.test(name) || dish.category === "汤粥") {
-    return "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=900&q=80";
-  }
-  if (/面|饭|粉|饼|主食/.test(name) || dish.category === "主食") {
-    return "https://images.unsplash.com/photo-1612927601601-6638404737ce?auto=format&fit=crop&w=900&q=80";
-  }
-  if (/鸡|鸭|鱼|虾|肉|排骨|牛|羊|翅/.test(name) || dish.category === "肉菜") {
-    return "https://images.unsplash.com/photo-1562967916-eb82221dfb92?auto=format&fit=crop&w=900&q=80";
-  }
-  if (/菜|豆|蚕豆|瓜|茄|椒|笋|菇|藕/.test(name) || dish.category === "蔬菜") {
-    return "https://images.unsplash.com/photo-1584270354949-c26b0d5b4a0c?auto=format&fit=crop&w=900&q=80";
-  }
-  if (/蛋|早餐|吐司|三明治/.test(name) || dish.category === "早餐") {
-    return "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=900&q=80";
-  }
-  return "https://images.unsplash.com/photo-1589927986089-35812388d1f4?auto=format&fit=crop&w=900&q=80";
 }
 
 function dishFromRecipe(recipe, fallbackName) {
@@ -2076,8 +2200,8 @@ function inferCategory(name, recipe) {
 }
 
 function wishStatusText(wish) {
-  if (wish.status === "searching") return "正在自动找下厨房高分菜谱";
-  if (wish.status === "found") return "已找到下厨房高分参考";
+  if (wish.status === "searching") return "正在下厨房找做法…";
+  if (wish.status === "found") return "下厨房推荐";
   if (wish.status === "declined") return "这次不做";
   if (wish.status === "failed") return "搜索失败，可重新找";
   if (wish.status === "accepted") return "已接招";

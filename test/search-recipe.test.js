@@ -2,30 +2,24 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { _internals } = require("../api/search-recipe");
 
-test("extracts rating, popularity and ingredients from desktop Xiachufang search cards", () => {
-  const html = `
-    <ul class="list">
-      <li>
-        <div class="recipe">
-          <a href="/recipe/104493058/"><img data-src="https://i2.chuimg.com/tomato.jpg" alt="超嫩滑的番茄炒蛋" /></a>
-          <p class="name"><a href="/recipe/104493058/">超嫩滑的番茄炒蛋</a></p>
-          <p class="ing ellipsis"><a>鸡蛋</a>、<a>西红柿</a>、<span>盐</span></p>
-          <p class="stats">综合评分&nbsp;<span class="score bold green-font">8.0</span>&nbsp;（<span class="bold score">4346</span>&nbsp;做过）</p>
-        </div>
-      </li>
-    </ul>`;
-
-  const [candidate] = _internals.extractSearchCandidates(
-    html,
-    "https://www.xiachufang.com/search/?keyword=test",
-    "番茄炒蛋"
+test("keeps only Xiachufang recipe pages from web search results", () => {
+  const candidates = _internals.extractWebSearchCandidates(
+    [
+      { url: "https://mip.xiachufang.com/recipe/106729803/", title: "【步骤图】蒜香排骨的做法_蒜香排骨的做法步骤_家常菜_下厨房" },
+      { url: "https://www.toutiao.com/article/7634776333054116394/", title: "蒜香排骨，外酥里嫩 - 今日头条" },
+      { url: "https://www.xiachufang.com/recipe/103298095/?recipe_type=1&page_scene=6", title: "【香到骨头里的蒜香排骨的做法视频_做法步骤】_下厨房" },
+      { url: "https://hanwuji.xiachufang.com/recipe/106729803/", title: "【步骤图】蒜香排骨的做法_菜谱_下厨房" }
+    ],
+    "蒜香排骨"
   );
 
-  assert.equal(candidate.url, "https://www.xiachufang.com/recipe/104493058/");
-  assert.equal(candidate.title, "超嫩滑的番茄炒蛋");
-  assert.equal(candidate.rating, 8);
-  assert.equal(candidate.cookedCount, 4346);
-  assert.deepEqual(candidate.ingredients, ["鸡蛋", "西红柿", "盐"]);
+  assert.deepEqual(
+    candidates.map((candidate) => [candidate.url, candidate.title]),
+    [
+      ["https://www.xiachufang.com/recipe/106729803/", "蒜香排骨"],
+      ["https://www.xiachufang.com/recipe/103298095/", "香到骨头里的蒜香排骨"]
+    ]
+  );
 });
 
 test("builds an in-app fallback guide when Xiachufang detail pages require verification", () => {
@@ -152,44 +146,8 @@ test("normalizes image URLs returned by Qwen mixed text-image search", () => {
   ]);
 });
 
-test("treats decorated versions of an already seen dish as the same dish", () => {
-  assert.equal(_internals.isExcludedDishName("家常蒜蓉菜心", ["蒜蓉菜心"]), true);
-  assert.equal(_internals.isExcludedDishName("白灼芥蓝", ["蒜蓉菜心"]), false);
-});
-
-test("falls back to a genuinely different related dish", () => {
-  const result = _internals.fallbackAlternativeDishName("蒜蓉菜心", [
-    "蒜蓉菜心",
-    "蚝油生菜",
-    "手撕包菜",
-    "清炒西兰花",
-    "蒜蓉油麦菜"
-  ]);
-
-  assert.equal(result, "白灼芥蓝");
-});
-
-test("asks Qwen for a different dish instead of another recipe for the same dish", async () => {
-  const originalFetch = global.fetch;
-  const originalKey = process.env.DASHSCOPE_API_KEY;
-  process.env.DASHSCOPE_API_KEY = "test-key";
-  global.fetch = async (url, options) => {
-    assert.equal(url, "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions");
-    const body = JSON.parse(options.body);
-    assert.match(body.messages[1].content, /蒜蓉菜心/);
-    assert.match(body.messages[1].content, /不能|不同/);
-    return {
-      ok: true,
-      json: async () => ({ choices: [{ message: { content: "{\"name\":\"白灼芥蓝\"}" } }] })
-    };
-  };
-
-  try {
-    const result = await _internals.chooseAlternativeDishName("蒜蓉菜心", ["家常蒜蓉菜心"]);
-    assert.equal(result, "白灼芥蓝");
-  } finally {
-    global.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.DASHSCOPE_API_KEY;
-    else process.env.DASHSCOPE_API_KEY = originalKey;
-  }
+test("re-finding skips recipes already seen but keeps other versions of the same dish", () => {
+  assert.equal(_internals.isSeenRecipeName("蒜香排骨", ["蒜香 排骨"]), true);
+  assert.equal(_internals.isSeenRecipeName("香到骨头里的蒜香排骨", ["蒜香排骨"]), false);
+  assert.equal(_internals.isSeenRecipeName("蒜香排骨（空气炸锅版）", ["蒜香排骨"]), false);
 });
