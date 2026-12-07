@@ -2,6 +2,12 @@
   padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
 }
 
+/* 点菜的一方用玫瑰红做操作色，做饭的一方保持钴蓝；图标的 -rose / -brand 文件跟着换。 */
+.accent-rose {
+  --brand: #b4325a;
+  --brand-soft: #fde6ec;
+}
+
 /* 白色分组块：页面底色偏冷，内容放在白块里，靠留白分区而不是靠线。 */
 .pick-panel,
 .wish-box,
@@ -1213,6 +1219,86 @@ button.recipe-btn {
   min-width: 0;
   align-items: center;
   gap: 16rpx;
+}
+
+.role-dot {
+  width: 24rpx;
+  height: 24rpx;
+  flex: none;
+  margin: 0 10rpx;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.identity-mask {
+  z-index: 50;
+}
+
+.identity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.identity-card .subtitle {
+  margin-bottom: 8rpx;
+}
+
+button.identity-option {
+  display: flex;
+  width: 100%;
+  min-height: 136rpx;
+  align-items: center;
+  gap: 24rpx;
+  padding: 20rpx 28rpx;
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.identity-option.orderer {
+  background: #fde6ec;
+}
+
+.identity-option.cook {
+  background: #dfecff;
+}
+
+.identity-option.orderer.selected {
+  box-shadow: inset 0 0 0 4rpx #b4325a;
+}
+
+.identity-option.cook.selected {
+  box-shadow: inset 0 0 0 4rpx #204daf;
+}
+
+.identity-icon {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.identity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.identity-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.identity-option.orderer .identity-title {
+  color: #b4325a;
+}
+
+.identity-option.cook .identity-title {
+  color: #204daf;
 }
 
 .meal-settings-options,

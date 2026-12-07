@@ -33,7 +33,7 @@ test("direct image request sends the temporary file as binary data", async () =>
     assert.equal(requestOptions.header["content-type"], "application/octet-stream");
     assert.equal(requestOptions.data.byteLength, 3);
     assert.match(requestOptions.url, /householdId=household-1/);
-    assert.match(requestOptions.url, /clientBuild=1\.3\.1/);
+    assert.match(requestOptions.url, /clientBuild=1\.3\.2/);
     assert.equal(result.analysis.totalCalories, 123);
   } finally {
     delete require.cache[require.resolve(apiPath)];
@@ -100,13 +100,15 @@ test("re-upload replaces the current photo and auto-generates a share image afte
   assert.doesNotMatch(template, /剩 \{\{photoAttemptsRemaining\}\} 次/);
 });
 
-test("selecting a photo starts direct recognition even when optional preprocessing stalls", async () => {
+test("selecting a photo starts recognition, and replacing it asks only once", async () => {
   const pagePath = path.join(projectRoot, "miniprogram/pages/home/index.js");
   const stateUtils = require(path.join(projectRoot, "miniprogram/utils/state.js"));
   const previousGlobals = { Page: global.Page, wx: global.wx, getApp: global.getApp };
   let pageConfig;
   let chooseCallback;
   const toasts = [];
+  const modalTitles = [];
+  const storage = {};
 
   try {
     global.getApp = () => ({ globalData: { apiBase: "https://api.wife-kitchen.com" } });
@@ -116,7 +118,11 @@ test("selecting a photo starts direct recognition even when optional preprocessi
     global.wx = {
       env: { USER_DATA_PATH: "/mock-data" },
       requirePrivacyAuthorize: ({ success }) => success(),
-      showModal: ({ success }) => success({ confirm: true }),
+      showModal: ({ title, success }) => {
+        modalTitles.push(title);
+        success({ confirm: true });
+      },
+      pageScrollTo() {},
       showToast: (options) => toasts.push(options.title),
       chooseMedia: (options) => {
         chooseCallback = Promise.resolve(
@@ -129,7 +135,10 @@ test("selecting a photo starts direct recognition even when optional preprocessi
         writeFile() {},
         unlink: ({ success }) => success && success()
       }),
-      setStorageSync() {},
+      getStorageSync: (key) => storage[key],
+      setStorageSync: (key, value) => {
+        storage[key] = value;
+      },
       removeStorageSync() {}
     };
 
@@ -165,6 +174,13 @@ test("selecting a photo starts direct recognition even when optional preprocessi
     assert.equal(page.data.photos.length, 1);
     assert.equal(page.data.photos[0].localImagePath, "/mock-input/photo.jpg");
     assert.ok(toasts.includes("照片已选择，正在识别"));
+    assert.deepEqual(modalTitles, ["AI 照片处理说明"]);
+
+    // iOS drops a second modal opened while the first closes, so replacing must ask exactly once.
+    await page.uploadMealPhoto();
+    await Promise.race([chooseCallback, new Promise((resolve) => setTimeout(resolve, 50))]);
+    assert.deepEqual(modalTitles, ["AI 照片处理说明", "换一张照片？"]);
+    assert.equal(page.data.photos.length, 1);
   } finally {
     delete require.cache[require.resolve(pagePath)];
     global.Page = previousGlobals.Page;

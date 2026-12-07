@@ -19,6 +19,16 @@ const mealIcons = { breakfast: "sunrise", lunch: "sun", dinner: "moon" };
 const SUMMARY_THUMB_LIMIT = 3;
 /** Drawn plate for dishes without their own photo; a stock photo of a different dish misleads. */
 const DISH_PLACEHOLDER_IMAGE = "/assets/icons/plate.svg";
+/** Per household, which side this phone's user is on: "wife" orders, "husband" cooks. Kept on the device. */
+const IDENTITY_KEY = "wife-kitchen-mini-identity-v1";
+/** Each side has its own accent: the orderer gets rose, the cook keeps cobalt. Values are icon file suffixes. */
+const roleAccents = { wife: "rose", husband: "brand" };
+const roleLabels = { wife: "点菜的", husband: "做饭的" };
+/** Set once the user has agreed to AI photo processing, so later uploads need no second dialog. */
+const AI_PHOTO_CONSENT_KEY = "wife-kitchen-mini-ai-photo-consent-v1";
+const AI_PHOTO_NOTICE =
+  "你选择的餐桌照片将发送至开发者部署在中国内地的服务器，并由阿里云百炼完成菜品识别、热量估算及分享图生成。原图、识别结果和分享图会按家庭和日期保存，供家庭成员回看；重新上传、删除照片或删除家庭时会一并删除。请避免上传人物面部或其他无关个人信息。";
+const PHOTO_REPLACE_NOTICE = "新照片会替换上一张，之前的识别结果和分享图也会作废。";
 
 const {
   STORAGE_KEY,
@@ -60,7 +70,9 @@ const {
 
 Page({
   data: {
-    role: "wife",
+    role: "",
+    accent: "brand",
+    identityPickerOpen: false,
     activeTab: "wife",
     authLoading: true,
     userDisplayName: "微信用户",
@@ -116,11 +128,10 @@ Page({
     this.recipeRefreshes = new Set();
     this.remoteSaveTimer = null;
     const savedHousehold = wx.getStorageSync(HOUSEHOLD_KEY) || {};
-    const role = options.role === "husband" ? "husband" : "wife";
-    const activeTab = normalizeTab(options.tab) || role;
+    // A tab in the link (the order reminder opens the kitchen) wins once over the saved side.
+    this.launchTab = normalizeTab(options.tab) || "";
     this.setData({
-      role,
-      activeTab,
+      activeTab: this.launchTab || "wife",
       status: "正在微信登录"
     });
     this.refreshView();
@@ -158,28 +169,20 @@ Page({
     });
   },
 
+  /** The invite carries only the household; whoever opens it picks their own side. */
   onShareAppMessage() {
+    const query = this.inviteToken ? `?invite=${encodeURIComponent(this.inviteToken)}` : "";
     return {
       title: `加入${this.data.householdName || "我的家庭"}，一起安排今天吃什么`,
-      path: `/pages/home/index?${this.shareQuery()}`
+      path: `/pages/home/index${query}`
     };
   },
 
   onShareTimeline() {
     return {
       title: "老婆点菜老公做",
-      query: this.shareQuery({ includeInvite: false })
+      query: ""
     };
-  },
-
-  shareQuery(options = {}) {
-    const role = this.data.role === "husband" ? "husband" : "wife";
-    const tab = normalizeTab(this.data.activeTab) || role;
-    const params = [`role=${encodeURIComponent(role)}`, `tab=${encodeURIComponent(tab)}`];
-    if (options.includeInvite !== false && this.inviteToken) {
-      params.push(`invite=${encodeURIComponent(this.inviteToken)}`);
-    }
-    return params.join("&");
   },
 
   loadLocalState(storageKey = STORAGE_KEY) {
@@ -256,7 +259,7 @@ Page({
     const featuredIndex = dishes.length ? Math.min(this.data.featuredIndex, dishes.length - 1) : 0;
     const activeDish = dishes[featuredIndex] || null;
     const orderVisible = canViewOrder(plan, dateKey);
-    const activeTab = this.data.activeTab || this.data.role || "wife";
+    const activeTab = this.data.activeTab || "wife";
     const hasMenuDraft = selectedDishCount(plan) + wishCount(plan) > 0 || mealOrder.some((meal) => plan.skipped[meal]);
     const shopping = orderVisible ? aggregateShoppingList(this.state, plan) : [];
     const photos = (plan.afterPhotos || []).map((photo) => this.buildPhotoView(photo));
@@ -275,6 +278,8 @@ Page({
       householdCover: this.state.householdCover || "",
       hasHouseholdCover: Boolean(this.state.householdCover),
       coverActionText: this.state.householdCover ? "换封面" : "加封面",
+      accent: roleAccents[this.data.role] || "brand",
+      roleLabel: roleLabels[this.data.role] || "还没选",
       showWife: activeTab === "wife",
       showHusband: activeTab === "husband",
       showMenu: activeTab === "menu",
@@ -758,6 +763,7 @@ Page({
 
   async enterHousehold(household, options = {}) {
     if (!household?.id) return;
+    const switching = household.id !== this.data.householdId;
     this.setData({ syncing: true, status: "正在进入家庭菜单...", inviteReady: false });
     try {
       const payload = await requestApi("/api/miniprogram-state", { householdId: household.id });
@@ -781,6 +787,7 @@ Page({
         status: "已同步，两边都看得到",
         syncing: false
       });
+      if (switching) this.applySavedRole(household.id);
       this.refreshView();
       this.hydrateMealPhotosForDate(this.data.dateKey);
       if (!payload.payload) await this.saveRemoteState();
@@ -850,6 +857,8 @@ Page({
       householdId: "",
       householdName: "",
       householdRole: "member",
+      role: "",
+      identityPickerOpen: false,
       inviteReady: false,
       mealSettingsOpen: false,
       notifyTemplateId: "",
@@ -859,16 +868,39 @@ Page({
     this.refreshView();
   },
 
-  switchRole(event) {
-    const role = event.currentTarget.dataset.role || "wife";
-    this.setData({ role, activeTab: role }, () => this.refreshView());
+  /** Opens this phone's side of the household, or asks which side it is on first entry. */
+  applySavedRole(householdId) {
+    const role = savedRoles()[householdId] || "";
+    this.setData({
+      role,
+      activeTab: this.launchTab || role || "wife",
+      identityPickerOpen: !role
+    });
+    this.launchTab = "";
+  },
+
+  openIdentityPicker() {
+    this.setData({ identityPickerOpen: true, mealSettingsOpen: false });
+  },
+
+  closeIdentityPicker() {
+    if (this.data.role) this.setData({ identityPickerOpen: false });
+  },
+
+  chooseRole(event) {
+    const role = event.currentTarget.dataset.role;
+    if (!roleLabels[role]) throw new Error(`unknown role ${role}`);
+    wx.setStorageSync(IDENTITY_KEY, { ...savedRoles(), [this.data.householdId]: role });
+    this.setData(
+      { role, activeTab: role, identityPickerOpen: false, menuOpen: false, detailOpen: false },
+      () => this.refreshView()
+    );
   },
 
   switchTab(event) {
     const tab = event.currentTarget.dataset.tab || "wife";
-    const role = tab === "husband" ? "husband" : tab === "wife" ? "wife" : this.data.role;
     this.setData(
-      { activeTab: tab, role, calendarOpen: false, mealSettingsOpen: false, menuOpen: false, detailOpen: false },
+      { activeTab: tab, calendarOpen: false, mealSettingsOpen: false, menuOpen: false, detailOpen: false },
       () => this.refreshView()
     );
   },
@@ -1080,7 +1112,7 @@ Page({
   },
 
   editMenuFromKitchen() {
-    this.setData({ role: "wife", activeTab: "wife" }, () => this.refreshView());
+    this.setData({ activeTab: "wife" }, () => this.refreshView());
   },
 
   goMenuManager() {
@@ -1493,7 +1525,7 @@ Page({
   },
 
   goKitchenAfterOrder() {
-    this.setData({ role: "husband", activeTab: "husband", menuOpen: false, detailOpen: false }, () => this.refreshView());
+    this.setData({ activeTab: "husband", menuOpen: false, detailOpen: false }, () => this.refreshView());
   },
 
   async copyShoppingList() {
@@ -1518,15 +1550,16 @@ Page({
       return;
     }
     const previousPhotos = [...(plan.afterPhotos || [])];
-    if (previousPhotos.length && !(await this.confirmPhotoReplacement())) return;
     try {
       await requirePrivacyAuthorization();
     } catch (error) {
       showToast(error.message);
       return;
     }
-    const consented = await this.confirmAiPhotoProcessing("继续上传");
-    if (!consented) return;
+    const confirmed = previousPhotos.length
+      ? await this.confirmPhotoReplacement()
+      : await this.confirmAiPhotoProcessing("继续上传");
+    if (!confirmed) return;
     wx.chooseMedia({
       count: 1,
       mediaType: ["image"],
@@ -1557,6 +1590,8 @@ Page({
         this.refreshView();
         showToast("照片已选择，正在识别");
         this.persistState();
+        // The card sits at the bottom of the page; bring it into view so the progress is visible.
+        this.setData({}, () => wx.pageScrollTo({ selector: ".photo-card", offsetTop: -24, duration: 300 }));
         this.analyzeMealPhoto(photo.id, { filePath });
         this.imageFileToDataUrl(filePath)
           .then((image) => {
@@ -1574,16 +1609,27 @@ Page({
     });
   },
 
+  /**
+   * One dialog only: iOS drops a second wx.showModal opened while the first is closing,
+   * which made 换一张 silently do nothing. The AI notice rides along until it was agreed once.
+   */
   confirmPhotoReplacement() {
+    const consented = Boolean(wx.getStorageSync(AI_PHOTO_CONSENT_KEY));
     return new Promise((resolve) => {
       wx.showModal({
-        title: "重新上传照片？",
-        content: "新照片会替换上一张，之前的识别结果和分享图也会作废。",
-        confirmText: "替换上传",
+        title: "换一张照片？",
+        content: consented ? PHOTO_REPLACE_NOTICE : `${PHOTO_REPLACE_NOTICE}\n\n${AI_PHOTO_NOTICE}`,
+        confirmText: "换一张",
         confirmColor: "#b6341f",
         cancelText: "保留原图",
-        success: (result) => resolve(Boolean(result.confirm)),
-        fail: () => resolve(false)
+        success: (result) => {
+          if (result.confirm) wx.setStorageSync(AI_PHOTO_CONSENT_KEY, true);
+          resolve(Boolean(result.confirm));
+        },
+        fail: (error) => {
+          console.warn("换照片确认框没有弹出", { errMsg: error.errMsg });
+          resolve(false);
+        }
       });
     });
   },
@@ -1760,16 +1806,23 @@ Page({
     this.generateMealSharePhoto(event.currentTarget.dataset.id);
   },
 
+  /** Shows the AI processing notice until the user has agreed once on this phone. */
   confirmAiPhotoProcessing(confirmText) {
+    if (wx.getStorageSync(AI_PHOTO_CONSENT_KEY)) return Promise.resolve(true);
     return new Promise((resolve) => {
       wx.showModal({
         title: "AI 照片处理说明",
-        content:
-          "你选择的餐桌照片将发送至开发者部署在中国内地的服务器，并由阿里云百炼完成菜品识别、热量估算及分享图生成。原图、识别结果和分享图会按家庭和日期保存，供家庭成员回看；重新上传、删除照片或删除家庭时会一并删除。请避免上传人物面部或其他无关个人信息。",
+        content: AI_PHOTO_NOTICE,
         confirmText,
         cancelText: "暂不使用",
-        success: (result) => resolve(Boolean(result.confirm)),
-        fail: () => resolve(false)
+        success: (result) => {
+          if (result.confirm) wx.setStorageSync(AI_PHOTO_CONSENT_KEY, true);
+          resolve(Boolean(result.confirm));
+        },
+        fail: (error) => {
+          console.warn("AI 照片说明框没有弹出", { errMsg: error.errMsg });
+          resolve(false);
+        }
       });
     });
   },
@@ -2307,4 +2360,8 @@ function normalizeLegacyHouseholdCode(value) {
 function normalizeTab(value) {
   const tab = String(value || "").trim();
   return ["wife", "husband", "menu"].includes(tab) ? tab : "";
+}
+
+function savedRoles() {
+  return wx.getStorageSync(IDENTITY_KEY) || {};
 }

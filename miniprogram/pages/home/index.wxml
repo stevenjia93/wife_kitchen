@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page accent-{{accent}}">
   <view class="topbar panel {{householdId ? 'family-hero' : ''}} {{householdId && householdCover ? 'has-cover' : ''}}">
     <image wx:if="{{householdId && householdCover}}" class="family-cover" src="{{householdCover}}" mode="aspectFill"></image>
     <view wx:if="{{householdId && householdCover}}" class="family-cover-shade"></view>
@@ -54,7 +54,7 @@
       bindinput="onHouseholdNameInput"
     />
     <button class="button primary" loading="{{syncing}}" bindtap="createHousehold">建好了，进去</button>
-    <view class="gate-copy invite-hint">他发给你的邀请卡片，点开就能直接进家门。</view>
+    <view class="gate-copy invite-hint">另一半发来的邀请卡片，点开就能直接进家门。</view>
     <button class="privacy-contract-link" bindtap="openPrivacyContract">隐私保护指引</button>
   </view>
 
@@ -110,7 +110,7 @@
             data-meal="{{item.key}}"
             bindtap="selectMeal"
           >
-            <image class="icon small" src="/assets/icons/{{item.icon}}{{item.active ? '-brand' : '-soft'}}.svg"></image>
+            <image class="icon small" src="/assets/icons/{{item.icon}}{{item.active ? '-' + accent : '-soft'}}.svg"></image>
             <text class="meal-tab-label">{{item.label}}</text>
             <text wx:if="{{item.skipped}}" class="meal-tab-note">不吃</text>
             <text wx:elif="{{item.elapsed}}" class="meal-tab-note">过了</text>
@@ -142,7 +142,7 @@
                 </view>
                 <view wx:if="{{item.isWish && !item.searching}}" class="wish-pick-actions">
                   <button class="button ghost compact" data-id="{{item.id}}" catchtap="retryWishSearch">
-                    <image class="icon small" src="/assets/icons/refresh-brand.svg"></image>
+                    <image class="icon small" src="/assets/icons/refresh-{{accent}}.svg"></image>
                     <text>{{item.hasRecipe ? '换个做法' : '重新找'}}</text>
                   </button>
                   <button wx:if="{{item.hasRecipe}}" class="button primary compact" data-id="{{item.id}}" catchtap="acceptWish">
@@ -166,7 +166,7 @@
             <button wx:if="{{activeMealElapsed}}" class="button tonal" bindtap="reopenElapsedMeal">补上{{activeMealLabel}}</button>
             <block wx:elif="{{!activeMealSkipped}}">
               <button class="button tonal" bindtap="openMenuSheet">
-                <image class="icon small" src="/assets/icons/plus-brand.svg"></image>
+                <image class="icon small" src="/assets/icons/plus-{{accent}}.svg"></image>
                 <text>从菜单里挑</text>
               </button>
               <button class="button" bindtap="randomDish">
@@ -204,7 +204,7 @@
               data-meal="{{item.meal}}"
               bindtap="jumpToMeal"
             >
-              <image class="icon small" src="/assets/icons/{{item.icon}}{{item.meal === meal ? '-brand' : '-soft'}}.svg"></image>
+              <image class="icon small" src="/assets/icons/{{item.icon}}{{item.meal === meal ? '-' + accent : '-soft'}}.svg"></image>
               <text class="meal-summary-name">{{item.label}}</text>
               <view wx:if="{{item.skipped}}" class="summary-state">不吃</view>
               <view wx:elif="{{item.elapsed}}" class="summary-state">过了</view>
@@ -405,7 +405,7 @@
         </view>
       </view>
       <button wx:if="{{showUploadButton}}" class="upload-card" disabled="{{!canUploadPhotos}}" bindtap="uploadMealPhoto">
-        <view class="upload-icon"><image class="icon" src="/assets/icons/camera-brand.svg"></image></view>
+        <view class="upload-icon"><image class="icon" src="/assets/icons/camera-{{accent}}.svg"></image></view>
         <view class="upload-copy">
           <text class="upload-title">{{uploadPhotoText}}</text>
           <text class="subtitle">{{uploadPhotoHint}}</text>
@@ -453,15 +453,15 @@
 
     <view class="bottom-tabs">
       <button class="bottom-tab {{showWife ? 'active' : ''}}" data-tab="wife" bindtap="switchTab">
-        <image class="tab-icon" src="/assets/icons/bowl{{showWife ? '-brand' : '-soft'}}.svg"></image>
+        <image class="tab-icon" src="/assets/icons/bowl{{showWife ? '-' + accent : '-soft'}}.svg"></image>
         <text>点菜</text>
       </button>
       <button class="bottom-tab {{showHusband ? 'active' : ''}}" data-tab="husband" bindtap="switchTab">
-        <image class="tab-icon" src="/assets/icons/pot{{showHusband ? '-brand' : '-soft'}}.svg"></image>
+        <image class="tab-icon" src="/assets/icons/pot{{showHusband ? '-' + accent : '-soft'}}.svg"></image>
         <text>厨房</text>
       </button>
       <button class="bottom-tab {{showMenu ? 'active' : ''}}" data-tab="menu" bindtap="switchTab">
-        <image class="tab-icon" src="/assets/icons/book{{showMenu ? '-brand' : '-soft'}}.svg"></image>
+        <image class="tab-icon" src="/assets/icons/book{{showMenu ? '-' + accent : '-soft'}}.svg"></image>
         <text>菜单</text>
       </button>
     </view>
@@ -473,6 +473,16 @@
           <button class="sheet-close" aria-label="关闭" bindtap="closeMealSettings">
             <image class="icon small" src="/assets/icons/close.svg"></image>
           </button>
+        </view>
+        <view class="settings-row">
+          <view class="settings-label">
+            <view class="role-dot"></view>
+            <view>
+              <view class="order-name">我在家里是</view>
+              <view class="subtitle">{{roleLabel}}</view>
+            </view>
+          </view>
+          <button class="button ghost compact" bindtap="openIdentityPicker">换</button>
         </view>
         <view class="settings-row">
           <view class="settings-label">
@@ -500,7 +510,7 @@
           <view class="settings-label">
             <image class="icon small" src="/assets/icons/users.svg"></image>
             <view>
-              <view class="order-name">拉他进来</view>
+              <view class="order-name">拉另一半进来</view>
               <view class="subtitle">卡片 7 天内有效</view>
             </view>
           </view>
@@ -517,6 +527,27 @@
           <button class="button ghost compact" bindtap="leaveHousehold">换</button>
         </view>
         <button class="privacy-contract-link" bindtap="openPrivacyContract">隐私保护指引</button>
+      </view>
+    </view>
+
+    <view wx:if="{{identityPickerOpen}}" class="settings-mask identity-mask" bindtap="closeIdentityPicker">
+      <view class="meal-settings-card identity-card" catchtap="noop">
+        <view class="section-title">你在{{householdName}}是？</view>
+        <view class="subtitle">先打开你这一边，之后在「我们家」里能改。</view>
+        <button class="identity-option orderer {{role === 'wife' ? 'selected' : ''}}" data-role="wife" bindtap="chooseRole">
+          <view class="identity-icon"><image class="icon" src="/assets/icons/bowl-rose.svg"></image></view>
+          <view class="identity-copy">
+            <text class="identity-title">我点菜</text>
+            <text class="subtitle">想吃什么我来定</text>
+          </view>
+        </button>
+        <button class="identity-option cook {{role === 'husband' ? 'selected' : ''}}" data-role="husband" bindtap="chooseRole">
+          <view class="identity-icon"><image class="icon" src="/assets/icons/pot-brand.svg"></image></view>
+          <view class="identity-copy">
+            <text class="identity-title">我做饭</text>
+            <text class="subtitle">看菜单、买菜、开火</text>
+          </view>
+        </button>
       </view>
     </view>
 
@@ -595,7 +626,7 @@
                 </view>
               </view>
               <view class="menu-card-check" aria-label="{{item.selected ? '已点' : '点这道'}}">
-                <image class="icon small" src="/assets/icons/{{item.selected ? 'check-white' : 'plus-brand'}}.svg"></image>
+                <image class="icon small" src="/assets/icons/{{item.selected ? 'check-white' : 'plus-' + accent}}.svg"></image>
               </view>
             </button>
           </view>

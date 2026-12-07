@@ -1,5 +1,5 @@
 const AUTH_KEY = "wife-kitchen-mini-auth-v1";
-const CLIENT_BUILD = "1.3.1";
+const CLIENT_BUILD = "1.3.2";
 const DEV_CACHE_RESET_KEY = `wife-kitchen-dev-cache-reset-${CLIENT_BUILD}`;
 
 function requestApi(path, data, options = {}) {
