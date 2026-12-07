@@ -27,22 +27,27 @@ async function handler(req, res) {
     const body = await readJsonBody(req);
     const query = normalizeQuery(body.query);
     const seenRecipeNames = body.alternative === true ? normalizeExcludedDishNames(body.excludeNames) : [];
-    const candidates = (await searchXiachufangRecipes(query)).filter(
-      (candidate) => !isSeenRecipeName(candidate.title, seenRecipeNames)
+    // 换一批 in the version picker sends the recipe pages already shown and asks the search for other versions.
+    const seenUrls = normalizeExcludedRecipeUrls(body.excludeUrls);
+    const searchPrompt = seenUrls.length
+      ? `在下厨房 xiachufang.com 找「${query}」的其他做法`
+      : `在下厨房 xiachufang.com 找「${query}」的菜谱`;
+    const candidates = (await searchXiachufangRecipes(query, searchPrompt)).filter(
+      (candidate) => !isSeenRecipeName(candidate.title, seenRecipeNames) && !seenUrls.includes(candidate.url)
     );
     if (!candidates.length) {
-      throw httpError(seenRecipeNames.length ? "这道菜能找到的做法都看过了，换个菜名试试" : "没找到合适的下厨房菜谱", 404);
+      throw httpError(seenRecipeNames.length || seenUrls.length ? "这道菜能找到的做法都看过了，换个菜名试试" : "没找到合适的下厨房菜谱", 404);
     }
 
-    const matchedRecipe = await importBestRecipe(candidates, query, {
+    const matchedRecipes = await importRecipeVersions(candidates, query, {
       includeImages: body.includeImages !== false,
       includeStepImages: body.includeStepImages !== false,
       seenRecipeNames
     });
-    if (!matchedRecipe) throw httpError("这道菜能找到的做法都看过了，换个菜名试试", 404);
-    const recipe = await ensureInAppRecipeGuide(matchedRecipe, query);
+    if (!matchedRecipes.length) throw httpError("这道菜能找到的做法都看过了，换个菜名试试", 404);
+    const versions = await Promise.all(matchedRecipes.map((recipe) => ensureInAppRecipeGuide(recipe, query)));
 
-    res.status(200).json({ recipe, candidates: candidates.slice(0, 3), searchQuery: query });
+    res.status(200).json({ recipe: versions[0], versions, candidates: candidates.slice(0, 3), searchQuery: query });
   } catch (error) {
     const timedOut = error.name === "AbortError" || /timeout|aborted/i.test(error.message || "");
     res.status(error.statusCode || (timedOut ? 504 : 400)).json({
@@ -57,13 +62,13 @@ async function handler(req, res) {
  * and is disallowed in its robots.txt, while /recipe/<id>/ pages stay open,
  * so this only returns recipe URLs for importRecipeFromUrl to read.
  */
-async function searchXiachufangRecipes(query) {
+async function searchXiachufangRecipes(query, searchPrompt) {
   const apiKey = String(process.env.DASHSCOPE_API_KEY || "").trim();
   if (!apiKey) throw httpError("阿里云百炼 API Key 未配置", 500);
   const baseUrl = String(process.env.DASHSCOPE_BASE_URL || DEFAULT_DASHSCOPE_BASE_URL).trim().replace(/\/+$/, "");
   const requestBody = JSON.stringify({
     model: process.env.DASHSCOPE_RECIPE_MODEL || DEFAULT_RECIPE_MODEL,
-    input: { messages: [{ role: "user", content: `在下厨房 xiachufang.com 找「${query}」的菜谱` }] },
+    input: { messages: [{ role: "user", content: searchPrompt }] },
     parameters: {
       result_format: "message",
       enable_search: true,
@@ -82,7 +87,9 @@ async function searchXiachufangRecipes(query) {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw httpError(`联网找菜失败（${response.status}）：${payload.message || payload.code || "百炼没有返回原因"}`, 502);
+        // The provider's reason (quota, overdue payment, …) is for the server log; the family sees a plain sentence.
+        console.error("Recipe web search rejected", { query, attempt, status: response.status, code: payload.code, message: payload.message });
+        throw httpError("找菜服务暂时用不了，稍后再试", 502);
       }
       return extractWebSearchCandidates(payload.output?.search_info?.search_results, query);
     } catch (error) {
@@ -130,6 +137,16 @@ function normalizeExcludedDishNames(value) {
   )).slice(-16);
 }
 
+/** Recipe pages already shown, in the canonical form extractWebSearchCandidates gives candidate URLs. */
+function normalizeExcludedRecipeUrls(value) {
+  return Array.from(new Set(
+    (Array.isArray(value) ? value : [])
+      .map((url) => /xiachufang\.com\/recipe\/(\d+)/i.exec(String(url || ""))?.[1])
+      .filter(Boolean)
+      .map((recipeId) => `https://www.xiachufang.com/recipe/${recipeId}/`)
+  )).slice(-30);
+}
+
 /** Same recipe title as one the family already saw; other versions of the dish stay available. */
 function isSeenRecipeName(name, seenNames) {
   const target = compactText(name);
@@ -137,22 +154,23 @@ function isSeenRecipeName(name, seenNames) {
 }
 
 /**
- * Imports candidates a few at a time and returns the most complete recipe
- * whose title the family has not seen yet. Falls back to the first candidate's
- * search data only when none of a batch could be read at all.
+ * Imports candidates a few at a time and returns the readable versions of the
+ * dish the family has not seen yet, most complete first, so the person adding
+ * it can pick one. Falls back to the first candidate's search data only when
+ * none of a batch could be read at all.
  */
-async function importBestRecipe(candidates, query, options) {
+async function importRecipeVersions(candidates, query, options) {
   for (let start = 0; start < candidates.length; start += SEARCH_IMPORT_LIMIT) {
     const ranked = candidates.slice(start, start + SEARCH_IMPORT_LIMIT);
     const imported = await importCandidates(ranked, query, options);
     const usable = imported.filter((item) => item && isUsefulRecipe(item.recipe));
-    const best = usable
+    const unseen = usable
       .filter((item) => !isSeenRecipeName(item.recipe.name, options.seenRecipeNames))
-      .sort(compareImportedRecipes)[0];
-    if (best) return best.recipe;
-    if (!usable.length) return recipeFromSearchCandidate(ranked[0]);
+      .sort(compareImportedRecipes);
+    if (unseen.length) return unseen.map((item) => item.recipe);
+    if (!usable.length) return [recipeFromSearchCandidate(ranked[0])];
   }
-  return null;
+  return [];
 }
 
 function importCandidates(ranked, query, options) {
@@ -503,7 +521,7 @@ function httpError(message, statusCode) {
 module.exports = handler;
 module.exports._internals = {
   extractWebSearchCandidates,
-  importBestRecipe,
+  importRecipeVersions,
   recipeFromSearchCandidate,
   ensureInAppRecipeGuide,
   buildLocalRecipeGuide,
@@ -511,6 +529,7 @@ module.exports._internals = {
   normalizeGeneratedStepDetails,
   extractImageUrls,
   isSeenRecipeName,
+  normalizeExcludedRecipeUrls,
   searchXiachufangRecipes,
   scoreSearchCandidate,
   scoreRecipeCompleteness,

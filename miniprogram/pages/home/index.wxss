@@ -609,6 +609,17 @@ button.recipe-btn {
   color: var(--yolk-ink);
 }
 
+/* The cook on the order tab: says whose order this is before he picks anything. */
+.side-note {
+  margin: 4rpx 0 20rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 20rpx;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
 .notify-result {
   margin-bottom: 28rpx;
   color: var(--ink-soft);
@@ -1011,6 +1022,16 @@ button.recipe-btn {
   font-size: 26rpx;
 }
 
+.photo-failure {
+  margin-top: 12rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 16rpx;
+  background: #fbeae6;
+  color: var(--danger);
+  font-size: 26rpx;
+  line-height: 1.45;
+}
+
 .share-progress-title {
   line-height: 1.4;
 }
@@ -1228,6 +1249,88 @@ button.recipe-btn {
   margin: 0 10rpx;
   border-radius: 50%;
   background: var(--brand);
+}
+
+.cook-confirm {
+  margin: 8rpx 0 16rpx;
+}
+
+.version-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  max-height: 88vh;
+}
+
+.version-scroll {
+  max-height: 62vh;
+}
+
+.version-option {
+  margin-bottom: 16rpx;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.version-option.selected {
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 4rpx var(--brand);
+}
+
+button.version-summary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 24rpx 28rpx;
+  background: transparent;
+  text-align: left;
+}
+
+.version-summary-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.version-radio {
+  width: 32rpx;
+  height: 32rpx;
+  flex: none;
+  box-sizing: border-box;
+  border: 4rpx solid var(--rule);
+  border-radius: 50%;
+}
+
+.version-option.selected .version-radio {
+  border: 10rpx solid var(--brand);
+}
+
+.version-detail {
+  padding: 0 28rpx 12rpx;
+}
+
+.version-steps-label {
+  margin-top: 24rpx;
+}
+
+.version-detail .step-card:last-child {
+  border-bottom: 0;
+}
+
+.version-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.version-actions .version-more {
+  flex: 1;
+}
+
+.version-actions .version-confirm {
+  flex: 2;
 }
 
 .identity-mask {
