@@ -89,6 +89,49 @@ test("notify reports notifications off instead of claiming a send when no templa
   assert.deepEqual(response.body, { enabled: false, sent: 0, waiting: 0 });
 });
 
+test("the cook's reply to a wish reaches her order page with the wish and his answer", async () => {
+  const sentTo = [];
+  const database = {
+    findHouseholdMembership: async () => ({ role: "member", name: "我们家" }),
+    countOtherHouseholdMembers: async () => 1,
+    takeOrderNotifyRecipients: async ({ excludeUserId }) => {
+      assert.equal(excludeUserId, "husband");
+      return [{ userId: "wife", openid: "open-wife" }];
+    },
+    addOrderNotifyCredit: async () => assert.fail("a sent reply must not refund a credit")
+  };
+  const fakeWechat = {
+    orderTemplateConfig: () => ({
+      templateId: "tmpl-1",
+      fields: [
+        { keyword: "thing5", source: "dishes" },
+        { keyword: "thing8", source: "meals" },
+        { keyword: "thing7", source: "note" }
+      ],
+      miniprogramState: "formal"
+    }),
+    buildOrderMessageData: wechat.buildOrderMessageData,
+    sendSubscribeMessage: async (message) => sentTo.push(message)
+  };
+  const response = responseRecorder();
+
+  await createHandler(database, { requireUser: async () => ({ id: "husband" }) }, fakeWechat, null)(
+    {
+      method: "POST",
+      body: { action: "reply", event: "wish-declined", wishName: "臭豆腐", meal: "dinner", householdId: HOUSEHOLD_ID, dateKey: "2026-12-07" }
+    },
+    response
+  );
+
+  assert.deepEqual(response.body, { enabled: true, sent: 1, waiting: 0 });
+  assert.match(sentTo[0].page, /tab=wife/);
+  assert.deepEqual(sentTo[0].data, {
+    thing5: { value: "臭豆腐" },
+    thing8: { value: "晚餐" },
+    thing7: { value: "这次先不做，换道别的吧" }
+  });
+});
+
 test("rejects non-members", async () => {
   const database = { findHouseholdMembership: async () => null };
   const response = responseRecorder();

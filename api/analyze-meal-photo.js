@@ -8,16 +8,14 @@ const SHARE_IMAGE_WIDTH = 1024;
 const SHARE_IMAGE_HEIGHT = 1280;
 const SHARE_CLUTTER_CELL = 16;
 const SHARE_FOOD_CLUTTER = 0.35;
-const SHARE_BUBBLE_HALF_HEIGHT = 62;
-// Title block and corner doodles drawn by buildShareOverlaySvg; notes stay clear of them.
-const SHARE_RESERVED_RECTS = [
-  { left: 560, top: 20, right: 1004, bottom: 175 },
-  { left: 44, top: 70, right: 132, bottom: 145 },
-  { left: 50, top: 1140, right: 130, bottom: 1230 },
-  { left: 820, top: 1170, right: 940, bottom: 1215 }
-];
+// Mean luminance (0–1) above which white handwriting stops reading, so clouds get a darker see-through fill.
+const SHARE_LIGHT_BACKGROUND = 0.62;
+const SHARE_TITLE = "今日份美食记录";
+const fs = require("fs");
 const defaultDatabase = require("../server/database");
 const defaultAuth = require("../server/auth");
+
+let shareFont = null;
 
 function createHandler(database = defaultDatabase, auth = defaultAuth, services = {}) {
   const analyzePhoto = services.analyzeMealPhoto || analyzeMealPhoto;
@@ -214,8 +212,10 @@ function buildPrompt() {
 8. portion 写你估算的可见份量，比如“约 1 碗”“约 180g”“2 块”。
 9. calorieReason 用 24 个中文字符以内说明热量判断依据，比如“鸡蛋约3个并含炒制用油”。
 10. notes 简短提醒这是视觉估算，不是精确营养数据。
-11. 只输出一个 JSON 对象，不要输出 Markdown 或解释文字。JSON 必须严格符合以下字段：
-{"totalCalories":整数,"confidence":"low|medium|high","notes":"字符串","items":[{"label":"字符串","portion":"字符串","calorieReason":"字符串","calories":整数,"confidence":"low|medium|high","bbox":{"x":0到1,"y":0到1,"width":0到1,"height":0到1}}]}
+11. comment 是给这道菜写的一句 ins 手账短评，6 到 10 个中文字符，贴合画面里看得到的颜色、口感或做法，可以带“！”或“~”，比如“酸辣开胃！超满足~”“酱香浓郁 一口入魂”。
+12. subtitle 是整顿饭的一句俏皮副标题，6 到 10 个字符，比如“开心+美味=超满足!”；sideNote 是一句温柔的小感慨，8 到 12 个中文字符，中间用一个空格分成两小句，比如“生活很苦 但美食很甜”。comment、subtitle、sideNote 都不要 emoji，不要写热量数字。
+13. 只输出一个 JSON 对象，不要输出 Markdown 或解释文字。JSON 必须严格符合以下字段：
+{"totalCalories":整数,"confidence":"low|medium|high","notes":"字符串","subtitle":"字符串","sideNote":"字符串","items":[{"label":"字符串","comment":"字符串","portion":"字符串","calorieReason":"字符串","calories":整数,"confidence":"low|medium|high","bbox":{"x":0到1,"y":0到1,"width":0到1,"height":0到1}}]}
 `.trim();
 }
 
@@ -224,6 +224,7 @@ function normalizeAnalysis(value = {}) {
     ? value.items
         .map((item) => ({
           label: cleanText(item.label).slice(0, 24) || "食物",
+          comment: cleanText(item.comment).slice(0, 16),
           portion: cleanText(item.portion).slice(0, 24) || "可见份量",
           calorieReason: cleanText(item.calorieReason).slice(0, 32) || "按照片估算",
           calories: clampInt(item.calories, 0, 2500),
@@ -237,6 +238,8 @@ function normalizeAnalysis(value = {}) {
     totalCalories: clampInt(value.totalCalories || total, 0, 6000),
     confidence: normalizeConfidence(value.confidence),
     notes: cleanText(value.notes).slice(0, 120) || "根据照片做粗略估算，实际热量会受份量和做法影响。",
+    subtitle: cleanText(value.subtitle).slice(0, 16),
+    sideNote: cleanText(value.sideNote).slice(0, 16),
     items
   };
 }
@@ -339,12 +342,12 @@ function buildShareImagePrompt(analysis) {
 
 视觉要求：
 1. 原图观感至少保留 95%。严格保留自然白平衡、曝光、真实食物颜色和人物肤色，只允许非常轻微的提亮、降噪和锐化。禁止全局偏黄、偏橙、偏棕、偏绿、复古胶片、暗角、压暗或高饱和滤镜。
-2. 首要任务是给 3 到 4 个最主要、边缘清楚的盘子或碗描绘真实物体轮廓：用视觉上约 2–3 像素的白色细笔，沿餐具和食物的真实外边缘贴边描线。线条要像白色签字笔的一笔画，随性、略不均匀；可沿同一物体边缘增加一小段白色虚线，但不要重复画完整大圈。
+2. 首要任务是给 3 到 4 个最主要、边缘清楚的盘子、碗或篮子描边：紧贴餐具真实外边缘的外侧，用视觉上约 2–3 像素的白色细笔画一圈白色虚线，像 ins 手账里的剪贴虚线；再在边缘一两处补一小段白色实线弧。线条像白色签字笔手画，随性、略不均匀。
 3. 参考精致的 ins 美食手账：线条必须贴着盘沿、碗沿或食物边缘，不能在空白处凭空画圆。禁止用粗大的闭合圆圈、椭圆或矩形把菜品套住，禁止一个轮廓跨越多个盘子，禁止密集交叉线和满屏检测框。
-4. 不要在图中添加气泡框、箭头、标题或任何文字；这些内容稍后由程序准确叠加。只在明确的空白处加入极少量白色小爱心、闪光或短波浪线，并可用一两笔低饱和粉色作为点缀。
+4. 不要在图中添加气泡框、箭头、标题或任何文字；这些内容稍后由程序准确叠加。只在食物旁的空白处加入极少量白色小闪光或表示香气的三短线；爱心、笑脸等小涂鸦稍后由程序添加。
 5. 保持整张照片通透完整，不要添加环绕全图的大相框或双层边框，不要制作顶部或底部的大色块、大白卡、深色信息面板或大面积半透明色块。
 6. 构图要像真实照片上用细白笔做的轻量手账，而不是在每道菜外画粗圈；画面至少保留 65% 完全没有涂画的区域。
-7. 图中不要生成任何文字、数字、单位、二维码、水印或品牌标志；准确的菜名、日记短句和热量稍后由程序叠加。
+7. 图中不要生成任何文字、数字、单位、二维码、水印或品牌标志；准确的标题、菜名和短评稍后由程序叠加。
 8. 手绘线不能改变食物数量、种类、份量和形状。输出必须高清、线条干净、食物细节清晰，最终效果像用白色笔直接在真实照片上做精致的 ins 日系手账记录，而不是营养报告、机器检测图或商业海报。
 
 画面内容参考（仅用于构图，不得渲染成文字）：总计约 ${analysis.totalCalories} kcal；${itemLines || "一份家庭餐"}。
@@ -374,71 +377,312 @@ async function composeShareCard(imageBuffer, analysis) {
     .toBuffer();
 }
 
+/**
+ * Draws an ins-style food diary on the real photo, after the reference the
+ * user picked: a hand-drawn title box with a one-line subtitle, a scalloped
+ * cloud per dish holding its name and a short comment, a curved hand-drawn
+ * arrow to the dish, a small side note and a few doodles in the blank space.
+ * All text is drawn as Xiaolai glyph outlines, so it never depends on the
+ * fonts installed on the server.
+ */
 function buildShareOverlaySvg(analysis, clutter) {
-  const items = (analysis.items || [])
-    .filter((item) => {
-      const box = normalizeBox(item.bbox);
-      return box.width <= 0.72 && box.height <= 0.72;
-    })
-    .slice(0, 3)
+  const allItems = analysis.items || [];
+  const boxes = allItems.map((item) => normalizeBox(item.bbox));
+  // A frame-filling box around two or more other items is the whole table; a frame-filling dish with a spoon in it stays.
+  const items = allItems
+    .filter((item, index) => !(isFrameFilling(boxes[index]) && boxes.filter((other, otherIndex) => otherIndex !== index && boxHoldsCenter(boxes[index], other)).length >= 2))
+    .slice(0, 4)
     .sort((a, b) => normalizeBox(a.bbox).y - normalizeBox(b.bbox).y);
   const foodRects = items.map((item) => boxToRect(normalizeBox(item.bbox)));
-  const takenRects = [];
-  const bubbles = items
+  // A close-up leaves no table outside its dish, so doodles avoid only the smaller dishes and lean on the clutter score.
+  const doodleBlockedRects = items.filter((item) => !isFrameFilling(normalizeBox(item.bbox))).map((item) => boxToRect(normalizeBox(item.bbox)));
+  const random = seededRandom(items.map((item) => item.label).join("|") || "meal");
+  const title = shareTitleBlock(handwritingText(analysis.subtitle), clutter);
+  const takenRects = [expandRect(title.rect, 12)];
+
+  const notes = items
     .map((item, index) => {
-      const shortLabel = shareLabel(item.label);
-      const bubbleWidth = clampInt(210 + shortLabel.length * 14, 270, 330);
-      const spot = placeShareBubble({ halfWidth: bubbleWidth / 2, food: foodRects[index], foodRects, takenRects, clutter });
-      takenRects.push(expandRect(spot.rect, 18));
-      const bubbleCenterX = spot.centerX;
-      const bubbleCenterY = spot.centerY;
-      const arrow = shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth: bubbleWidth / 2, food: foodRects[index], clutter, bend: index % 2 === 0 ? 1 : -1 });
-      const x = bubbleCenterX - bubbleWidth / 2;
-      const y = bubbleCenterY - 55;
-      const rotation = [-2, 1.5, -1, 2, -1.5, 1][index];
-      const label = escapeXml(shortLabel);
-      const diaryNote = escapeXml(shareDiaryNote(item.label, index));
+      const note = shareNoteLayout(item);
+      const spot = placeShareBubble({ halfWidth: note.halfWidth, halfHeight: note.halfHeight, food: foodRects[index], foodRects, takenRects, clutter });
+      takenRects.push(expandRect(spot.rect, 14));
+      return { note, spot, tone: shareTone(clutter, spot.rect), food: foodRects[index], bend: index % 2 === 0 ? 1 : -1 };
+    })
+    .map(({ note, spot, tone, food, bend }) => {
+      const arrow = shareArrowPath({ bubbleCenterX: spot.centerX, bubbleCenterY: spot.centerY, halfWidth: note.halfWidth, halfHeight: note.halfHeight, food, clutter, bend });
       return `
-        <path class="doodle-arrow" d="${arrow}" marker-end="url(#arrowhead)"/>
-        <g class="note-cloud" transform="rotate(${rotation} ${bubbleCenterX} ${bubbleCenterY})">
-          <path d="M ${x + 28} ${y + 10} C ${x + 10} ${y - 2}, ${x - 3} ${y + 17}, ${x + 11} ${y + 34} C ${x - 8} ${y + 45}, ${x + 1} ${y + 73}, ${x + 22} ${y + 76} C ${x + 19} ${y + 98}, ${x + 44} ${y + 112}, ${x + 64} ${y + 101} C ${x + bubbleWidth * 0.35} ${y + 116}, ${x + bubbleWidth * 0.48} ${y + 108}, ${x + bubbleWidth * 0.55} ${y + 99} C ${x + bubbleWidth * 0.72} ${y + 113}, ${x + bubbleWidth - 35} ${y + 103}, ${x + bubbleWidth - 37} ${y + 87} C ${x + bubbleWidth - 6} ${y + 87}, ${x + bubbleWidth + 5} ${y + 60}, ${x + bubbleWidth - 12} ${y + 45} C ${x + bubbleWidth + 2} ${y + 20}, ${x + bubbleWidth - 21} ${y + 2}, ${x + bubbleWidth - 42} ${y + 12} C ${x + bubbleWidth * 0.76} ${y - 4}, ${x + bubbleWidth * 0.62} ${y + 3}, ${x + bubbleWidth * 0.55} ${y + 13} C ${x + bubbleWidth * 0.38} ${y - 4}, ${x + bubbleWidth * 0.22} ${y + 2}, ${x + 28} ${y + 10} Z"/>
-          <text x="${bubbleCenterX}" y="${bubbleCenterY - 20}" class="item-label">${label}</text>
-          <text x="${bubbleCenterX}" y="${bubbleCenterY + 10}" class="item-note">${diaryNote}</text>
-          <text x="${bubbleCenterX}" y="${bubbleCenterY + 39}" class="item-kcal">约 ${item.calories} kcal</text>
+        <g class="arrow ${tone}">${arrow}</g>
+        <g class="note ${tone}">
+          <path class="cloud" d="${cloudPath(spot.centerX, spot.centerY, note.halfWidth, note.halfHeight, random)}"/>
+          ${noteText(note, spot.centerX, spot.centerY)}
         </g>`;
     })
     .join("");
 
+  const sideNote = shareSideNote(handwritingText(analysis.sideNote), doodleBlockedRects, takenRects, clutter);
+  const doodles = shareDoodles(doodleBlockedRects, takenRects, clutter, random);
+
   return `<svg width="${SHARE_IMAGE_WIDTH}" height="${SHARE_IMAGE_HEIGHT}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <filter id="ink-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#101510" flood-opacity="0.62"/></filter>
-      <filter id="bubble-shadow" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#101510" flood-opacity="0.38"/></filter>
-      <filter id="paper-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="17"/><feColorMatrix type="saturate" values="0"/></filter>
-      <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#FFFFFF"/></marker>
+      <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#000000" flood-opacity="0.35"/></filter>
     </defs>
     <style>
-      .title,.total,.item-label,.item-note,.item-kcal{font-family:'LXGW WenKai Lite','LXGW WenKai','Kaiti SC','STKaiti','KaiTi',serif;font-weight:600}
-      .title,.total{paint-order:stroke;stroke:#172019;stroke-opacity:0.74;stroke-width:6px;stroke-linejoin:round;filter:url(#ink-shadow);text-anchor:end}
-      .title{font-size:48px;fill:#FFFDF7;letter-spacing:3px}.total{font-size:32px;fill:#FFE3A5;letter-spacing:1px}
-      .note-cloud{filter:url(#bubble-shadow)}.note-cloud path{fill:#121713;fill-opacity:0.12;stroke:#FFFDF7;stroke-width:3px;stroke-linejoin:round}
-      .item-label,.item-note,.item-kcal{text-anchor:middle;paint-order:stroke;stroke:#172019;stroke-width:3px;stroke-linejoin:round}
-      .item-label{font-size:28px;fill:#FFFFFF}.item-note{font-size:20px;fill:#FFFDF7}.item-kcal{font-size:23px;fill:#FFE3A5}
-      .doodle-arrow{fill:none;stroke:#FFFDF7;stroke-width:3px;stroke-linecap:round;stroke-dasharray:9 8;filter:url(#ink-shadow)}
-      .accent-pink{fill:none;stroke:#FF7FB0;stroke-width:5px;stroke-linecap:round;stroke-linejoin:round;filter:url(#ink-shadow)}
+      .ink{fill:#FFFFFF;stroke:#FFFFFF;stroke-width:1.2px;stroke-linejoin:round;filter:url(#soft-shadow)}
+      .line,.arrow path{fill:none;stroke:#FFFFFF;stroke-width:3px;stroke-linecap:round;stroke-linejoin:round;filter:url(#soft-shadow)}
+      .cloud,.title-box{fill:#1E1616;fill-opacity:0.12;stroke:#FFFFFF;stroke-width:3px;stroke-linejoin:round;filter:url(#soft-shadow)}
+      .pink{fill:none;stroke:#FF8FB8;stroke-width:3.5px;stroke-linecap:round;stroke-linejoin:round;filter:url(#soft-shadow)}
+      .on-light .ink{fill:#3B2B2B;stroke:#3B2B2B;stroke-width:0.8px;filter:none}
+      .on-light .line,.arrow.on-light path{stroke:#4A3A3A;filter:none}
+      .on-light .cloud,.on-light .title-box{fill:#FFFFFF;fill-opacity:0.5;stroke:#4A3A3A;filter:none}
+      .on-light .pink{stroke:#F07FA6;filter:none}
+      .doodle.on-light .line{stroke:#F07FA6}
+      .doodle.on-light .ink{fill:#F07FA6;stroke:#F07FA6}
     </style>
-    <rect width="${SHARE_IMAGE_WIDTH}" height="${SHARE_IMAGE_HEIGHT}" filter="url(#paper-grain)" opacity="0.018"/>
-    <g transform="rotate(-2 956 82)">
-      <text x="956" y="82" class="title">今日份美食记录</text>
-      <path class="accent-pink" d="M 578 101 q 36 12 72 0 t 72 0 t 72 0 t 72 0 t 72 0"/>
-      <text x="956" y="145" class="total">开心吃饭 · 约 ${analysis.totalCalories} kcal</text>
-    </g>
-    ${bubbles}
-    <g fill="none" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink-shadow)">
-      <path d="M 62 94 q 13-18 26 0 q 13-18 26 0 q -5 28-26 39 q -21-11-26-39 Z"/>
-      <path d="M 78 1166 l 8 18 20 2-15 12 4 20-17-11-17 11 4-20-15-12 20-2z"/>
-      <path class="accent-pink" d="M 838 1196 q 15-18 30 0 t 30 0 t 30 0"/>
-    </g>
+    ${title.svg}
+    ${notes}
+    ${sideNote}
+    ${doodles}
   </svg>`;
+}
+
+/** The fixed title in a wobbly rounded box, with the model's subtitle and a pink wave under it, in the calmer top corner. */
+function shareTitleBlock(subtitle, clutter) {
+  const titleWidth = handwritingWidth(SHARE_TITLE, 50);
+  const boxHalfWidth = titleWidth / 2 + 30;
+  const subtitleWidth = subtitle ? handwritingWidth(subtitle, 28) : 0;
+  const halfWidth = Math.max(boxHalfWidth + 44, subtitleWidth / 2 + 10);
+  const top = 44;
+  const height = subtitle ? 168 : 112;
+  const candidates = [SHARE_IMAGE_WIDTH - 36 - halfWidth, 36 + halfWidth].map((centerX) => {
+    const rect = { left: centerX - halfWidth, top, right: centerX + halfWidth, bottom: top + height };
+    return { centerX, rect, score: meanClutter(clutter, rect) };
+  });
+  const { centerX, rect } = candidates[0].score <= candidates[1].score ? candidates[0] : candidates[1];
+  const boxTop = top + 6;
+  const boxBottom = boxTop + 86;
+  const tone = shareTone(clutter, rect);
+  const subtitleSvg = subtitle
+    ? `<path class="ink" d="${handwritingPath(subtitle, centerX, boxBottom + 40, 28)}"/>
+      <path class="pink" d="${wavePath(centerX - subtitleWidth / 2, boxBottom + 56, subtitleWidth, 9)}"/>`
+    : "";
+  return {
+    rect,
+    svg: `<g class="title ${tone}">
+      <path class="title-box" d="${wobblyBoxPath(centerX - boxHalfWidth, boxTop, centerX + boxHalfWidth, boxBottom)}"/>
+      <path class="ink" d="${handwritingPath(SHARE_TITLE, centerX, boxTop + 60, 50)}"/>
+      <path class="line" d="${heartPath(centerX - boxHalfWidth - 26, boxTop + 22, 12)}"/>
+      <path class="line" d="${heartPath(centerX - boxHalfWidth - 16, boxTop + 62, 8)}"/>
+      <path class="line" d="${sparklePath(centerX + boxHalfWidth + 20, boxTop + 4, 13)}"/>
+      ${subtitleSvg}
+    </g>`
+  };
+}
+
+/** Line breaks and the cloud size for one dish: its name in big handwriting, then its comment. */
+function shareNoteLayout(item) {
+  const nameLines = wrapNoteText(shareLabel(item.label), 6);
+  const commentLines = wrapNoteText(handwritingText(item.comment), 8);
+  const widths = [...nameLines.map((line) => handwritingWidth(line, 40)), ...commentLines.map((line) => handwritingWidth(line, 26) + 30)];
+  const textHeight = nameLines.length * 46 + commentLines.length * 32;
+  return {
+    nameLines,
+    commentLines,
+    textHeight,
+    halfWidth: Math.max(...widths) / 2 + 40,
+    halfHeight: textHeight / 2 + 34
+  };
+}
+
+function noteText(note, centerX, centerY) {
+  const top = centerY - note.textHeight / 2;
+  const names = note.nameLines.map((line, index) => `<path class="ink" d="${handwritingPath(line, centerX, top + 38 + index * 46, 40)}"/>`);
+  const commentTop = top + note.nameLines.length * 46;
+  const comments = note.commentLines.map((line, index) => `<path class="ink" d="${handwritingPath(line, centerX - 12, commentTop + 26 + index * 32, 26)}"/>`);
+  const lastLine = note.commentLines[note.commentLines.length - 1];
+  const heart = lastLine
+    ? `<path class="pink" d="${heartPath(centerX - 12 + handwritingWidth(lastLine, 26) / 2 + 16, commentTop + 16 + (note.commentLines.length - 1) * 32, 9)}"/>`
+    : "";
+  return [...names, ...comments, heart].join("");
+}
+
+/** A small two-line thought placed in the emptiest blank space left, with a smiley beside it. */
+function shareSideNote(text, foodRects, takenRects, clutter) {
+  if (!text) return "";
+  const lines = wrapNoteText(text, 7);
+  const halfWidth = Math.max(...lines.map((line) => handwritingWidth(line, 28))) / 2 + 30;
+  const halfHeight = lines.length * 17 + 8;
+  const spot = emptiestSpot({ halfWidth, halfHeight, step: 16, foodRects, takenRects, clutter });
+  if (!spot) return "";
+  takenRects.push(expandRect(spot.rect, 10));
+  const top = spot.centerY - halfHeight + 8;
+  const textSvg = lines.map((line, index) => `<path class="ink" d="${handwritingPath(line, spot.centerX - 14, top + 26 + index * 34, 28)}"/>`).join("");
+  const smileX = spot.centerX + halfWidth - 18;
+  const smileY = spot.centerY + halfHeight - 16;
+  return `<g class="doodle ${shareTone(clutter, spot.rect)}">${textSvg}<path class="line" d="${smileyPath(smileX, smileY, 12)}"/></g>`;
+}
+
+/** Hearts, sparkles, a smiley and a "yum~" scattered over blank table, never on food or notes. */
+function shareDoodles(foodRects, takenRects, clutter, random) {
+  const kinds = ["heart", "sparkles", "yum", "sparkle", "heart", "smile"];
+  const placed = [];
+  return kinds
+    .map((kind) => {
+      const halfWidth = kind === "yum" ? 56 : 30;
+      const spot = emptiestSpot({ halfWidth, halfHeight: 30, step: 32, foodRects, takenRects: [...takenRects, ...placed], clutter });
+      if (!spot) return "";
+      placed.push(expandRect(spot.rect, 110));
+      const { centerX: x, centerY: y } = spot;
+      const tone = shareTone(clutter, spot.rect);
+      const tilt = Math.round((random() - 0.5) * 24);
+      const shape = {
+        heart: `<path class="line" d="${heartPath(x, y - 8, 15)}"/>`,
+        sparkle: `<path class="line" d="${sparklePath(x, y, 16)}"/>`,
+        sparkles: `<path class="line" d="${sparklePath(x - 8, y + 4, 14)}"/><path class="line" d="${sparklePath(x + 18, y - 16, 7)}"/><circle class="ink" cx="${x + 20}" cy="${y + 14}" r="3"/>`,
+        smile: `<path class="line" d="${smileyPath(x, y, 18)}"/>`,
+        yum: `<path class="ink" d="${handwritingPath("yum~", x, y + 12, 36)}"/>`
+      }[kind];
+      return `<g class="doodle ${tone}" transform="rotate(${tilt} ${x} ${y})">${shape}</g>`;
+    })
+    .join("");
+}
+
+/** The lowest-clutter spot of this size that touches no blocked rect, or null when none fits; a close-up gets its quietest patch of food. */
+function emptiestSpot({ halfWidth, halfHeight, step, foodRects, takenRects, clutter }) {
+  let best = null;
+  for (let centerY = halfHeight + 24; centerY <= SHARE_IMAGE_HEIGHT - halfHeight - 24; centerY += step) {
+    for (let centerX = halfWidth + 24; centerX <= SHARE_IMAGE_WIDTH - halfWidth - 24; centerX += step) {
+      const rect = { left: centerX - halfWidth, top: centerY - halfHeight, right: centerX + halfWidth, bottom: centerY + halfHeight };
+      if ([...foodRects, ...takenRects].some((blocked) => rectOverlapArea(rect, blocked) > 0)) continue;
+      const score = meanClutter(clutter, rect);
+      if (!best || score < best.score) best = { centerX, centerY, rect, score };
+    }
+  }
+  return best;
+}
+
+/** "on-light" where the photo behind a note is bright enough to swallow white text, so its cloud gets a darker see-through fill. */
+function shareTone(clutter, rect) {
+  return meanCells(clutter, clutter.brightness, rect) > SHARE_LIGHT_BACKGROUND ? "on-light" : "on-dark";
+}
+
+/** Splits at the comment's own space when it has one, else every `perLine` characters, at most two lines. */
+function wrapNoteText(text, perLine) {
+  if (!text) return [];
+  const parts = text.replace(/([！!，,。？?、；;])(?=\S)/g, "$1 ").split(" ").filter(Boolean);
+  if (parts.length <= 2 && parts.every((part) => Array.from(part).length <= perLine + 1)) return parts;
+  const chars = Array.from(text.replace(/ /g, ""));
+  const lineLength = Math.min(perLine, Math.ceil(chars.length / 2));
+  return chars.reduce((all, char) => {
+    const last = all[all.length - 1];
+    if (last !== undefined && (Array.from(last).length < lineLength || /[！!~，,。？?、]/.test(char))) all[all.length - 1] = last + char;
+    else all.push(char);
+    return all;
+  }, []).slice(0, 2);
+}
+
+/** Keeps only characters the handwriting font has, so a stray emoji never draws as a box. */
+function handwritingText(value) {
+  const font = handwritingFont();
+  return Array.from(cleanText(value))
+    .filter((char) => char === " " || font.charToGlyphIndex(char) > 0)
+    .join("")
+    .trim()
+    .slice(0, 16);
+}
+
+function handwritingFont() {
+  if (!shareFont) {
+    const opentype = require("opentype.js");
+    const file = fs.readFileSync(require.resolve("@fontpkg/xiaolai-sc/XiaolaiSC-Regular.ttf"));
+    shareFont = opentype.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), { lowMemory: true });
+  }
+  return shareFont;
+}
+
+function handwritingWidth(text, size) {
+  return handwritingFont().getAdvanceWidth(text, size);
+}
+
+/**
+ * Outline of `text` centred on centerX with its baseline at `baseline`.
+ * Serialised here because opentype.js 2.0's toPathData prints NaN for some
+ * coordinates (231.00000000000003), which makes librsvg drop the rest of the text.
+ */
+function handwritingPath(text, centerX, baseline, size) {
+  const left = centerX - handwritingWidth(text, size) / 2;
+  const round = (value) => Math.round(value * 10) / 10;
+  return handwritingFont()
+    .getPath(text, left, baseline, size)
+    .commands.map((command) => {
+      if (command.type === "Z") return "Z";
+      if (command.type === "Q") return `Q${round(command.x1)} ${round(command.y1)} ${round(command.x)} ${round(command.y)}`;
+      if (command.type === "C") return `C${round(command.x1)} ${round(command.y1)} ${round(command.x2)} ${round(command.y2)} ${round(command.x)} ${round(command.y)}`;
+      return `${command.type}${round(command.x)} ${round(command.y)}`;
+    })
+    .join("");
+}
+
+/** A scalloped cloud around a rounded box: each bump bulges outward a slightly different amount. */
+function cloudPath(centerX, centerY, halfWidth, halfHeight, random) {
+  const radiusX = halfWidth + 6;
+  const radiusY = halfHeight + 6;
+  const bumps = Math.max(9, Math.round((Math.PI * 2 * Math.sqrt((radiusX ** 2 + radiusY ** 2) / 2)) / 74));
+  const point = (angle, scale) => {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return [
+      centerX + radiusX * scale * Math.sign(cos) * Math.abs(cos) ** 0.6,
+      centerY + radiusY * scale * Math.sign(sin) * Math.abs(sin) ** 0.6
+    ];
+  };
+  const start = point(0, 1);
+  const segments = Array.from({ length: bumps }, (_, index) => {
+    const control = point(((index + 0.5) / bumps) * Math.PI * 2, 1.17 + random() * 0.07);
+    const end = point(((index + 1) / bumps) * Math.PI * 2, 1);
+    return `Q ${control.map(Math.round).join(" ")}, ${end.map(Math.round).join(" ")}`;
+  });
+  return `M ${start.map(Math.round).join(" ")} ${segments.join(" ")} Z`;
+}
+
+/** A rounded box whose sides sag and bulge a little, like one pen stroke. */
+function wobblyBoxPath(left, top, right, bottom) {
+  const r = 26;
+  const midX = (left + right) / 2;
+  const midY = (top + bottom) / 2;
+  return `M ${left + r} ${top + 2} Q ${midX} ${top - 5}, ${right - r} ${top} Q ${right + 1} ${top - 1}, ${right + 1} ${top + r} Q ${right + 4} ${midY}, ${right - 1} ${bottom - r} Q ${right} ${bottom + 1}, ${right - r} ${bottom} Q ${midX} ${bottom + 5}, ${left + r} ${bottom - 1} Q ${left - 1} ${bottom}, ${left} ${bottom - r} Q ${left - 4} ${midY}, ${left + 1} ${top + r} Q ${left} ${top + 1}, ${left + r} ${top + 2} Z`;
+}
+
+function wavePath(left, y, width, amplitude) {
+  const waves = Math.max(2, Math.round(width / 36));
+  const step = width / waves;
+  return `M ${Math.round(left)} ${y} ${Array.from({ length: waves }, (_, index) => `q ${Math.round(step / 2)} ${index % 2 ? amplitude : -amplitude}, ${Math.round(step)} 0`).join(" ")}`;
+}
+
+/** An outline heart whose top dip sits at (x, y). */
+function heartPath(x, y, size) {
+  return `M ${x} ${y + size * 0.3} C ${x - size * 0.2} ${y - size * 0.5}, ${x - size * 1.3} ${y - size * 0.2}, ${x - size * 0.9} ${y + size * 0.6} C ${x - size * 0.6} ${y + size * 1.1}, ${x - size * 0.2} ${y + size * 1.3}, ${x} ${y + size * 1.6} C ${x + size * 0.2} ${y + size * 1.3}, ${x + size * 0.6} ${y + size * 1.1}, ${x + size * 0.9} ${y + size * 0.6} C ${x + size * 1.3} ${y - size * 0.2}, ${x + size * 0.2} ${y - size * 0.5}, ${x} ${y + size * 0.3} Z`;
+}
+
+/** A four-point sparkle centred on (x, y). */
+function sparklePath(x, y, size) {
+  const inner = size * 0.28;
+  return `M ${x} ${y - size} Q ${x + inner} ${y - inner}, ${x + size} ${y} Q ${x + inner} ${y + inner}, ${x} ${y + size} Q ${x - inner} ${y + inner}, ${x - size} ${y} Q ${x - inner} ${y - inner}, ${x} ${y - size} Z`;
+}
+
+/** A doodled smiley: a slightly open circle, two dot eyes and a smile. */
+function smileyPath(x, y, size) {
+  return `M ${x + size} ${y - size * 0.2} A ${size} ${size} 0 1 0 ${x + size * 0.6} ${y + size * 0.8} M ${x - size * 0.35} ${y - size * 0.3} l 0 4 M ${x + size * 0.35} ${y - size * 0.3} l 0 4 M ${x - size * 0.45} ${y + size * 0.2} Q ${x} ${y + size * 0.65}, ${x + size * 0.45} ${y + size * 0.2}`;
+}
+
+/** Deterministic 0–1 numbers seeded by the dish names, so one photo always gets the same wobble. */
+function seededRandom(seedText) {
+  let state = Array.from(seedText).reduce((hash, char) => Math.imul(hash ^ char.codePointAt(0), 16777619), 2166136261) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 /**
@@ -452,6 +696,7 @@ function measureShareClutter(pixels, info) {
   const columns = Math.ceil(width / SHARE_CLUTTER_CELL);
   const rows = Math.ceil(height / SHARE_CLUTTER_CELL);
   const cells = new Float64Array(columns * rows);
+  const brightCells = new Float64Array(columns * rows);
   const luminance = (offset) => 0.299 * pixels[offset] + 0.587 * pixels[offset + 1] + 0.114 * pixels[offset + 2];
   for (let y = 0; y < height - 1; y += 1) {
     for (let x = 0; x < width - 1; x += 1) {
@@ -462,55 +707,68 @@ function measureShareClutter(pixels, info) {
       const chroma = Math.max(red, green, blue) - Math.min(red, green, blue);
       const light = luminance(offset);
       const edge = Math.abs(light - luminance(offset + channels)) + Math.abs(light - luminance(offset + width * channels));
-      cells[Math.floor(y / SHARE_CLUTTER_CELL) * columns + Math.floor(x / SHARE_CLUTTER_CELL)] +=
-        (chroma + edge * 2) / 255 / SHARE_CLUTTER_CELL ** 2;
+      const cell = Math.floor(y / SHARE_CLUTTER_CELL) * columns + Math.floor(x / SHARE_CLUTTER_CELL);
+      cells[cell] += (chroma + edge * 2) / 255 / SHARE_CLUTTER_CELL ** 2;
+      brightCells[cell] += light / 255 / SHARE_CLUTTER_CELL ** 2;
     }
   }
+  return {
+    columns,
+    rows,
+    integral: summedAreaTable(cells, columns, rows),
+    brightness: summedAreaTable(brightCells, columns, rows)
+  };
+}
+
+function summedAreaTable(cells, columns, rows) {
   const stride = columns + 1;
-  const integral = new Float64Array(stride * (rows + 1));
+  const table = new Float64Array(stride * (rows + 1));
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
-      integral[(row + 1) * stride + column + 1] =
+      table[(row + 1) * stride + column + 1] =
         cells[row * columns + column] +
-        integral[row * stride + column + 1] +
-        integral[(row + 1) * stride + column] -
-        integral[row * stride + column];
+        table[row * stride + column + 1] +
+        table[(row + 1) * stride + column] -
+        table[row * stride + column];
     }
   }
-  return { columns, rows, integral };
+  return table;
 }
 
 function meanClutter(clutter, rect) {
+  return meanCells(clutter, clutter.integral, rect);
+}
+
+function meanCells(clutter, table, rect) {
   const left = clampInt(Math.floor(rect.left / SHARE_CLUTTER_CELL), 0, clutter.columns - 1);
   const top = clampInt(Math.floor(rect.top / SHARE_CLUTTER_CELL), 0, clutter.rows - 1);
   const right = clampInt(Math.ceil(rect.right / SHARE_CLUTTER_CELL), left + 1, clutter.columns);
   const bottom = clampInt(Math.ceil(rect.bottom / SHARE_CLUTTER_CELL), top + 1, clutter.rows);
   const stride = clutter.columns + 1;
   const sum =
-    clutter.integral[bottom * stride + right] -
-    clutter.integral[top * stride + right] -
-    clutter.integral[bottom * stride + left] +
-    clutter.integral[top * stride + left];
+    table[bottom * stride + right] -
+    table[top * stride + right] -
+    table[bottom * stride + left] +
+    table[top * stride + left];
   return sum / ((right - left) * (bottom - top));
 }
 
 /**
  * Picks the emptiest spot close to a dish for its note, like a hand-written
- * label in the table's blank space: low photo clutter, outside every dish box,
- * clear of the title, corner doodles and earlier notes.
+ * label in the table's blank space: low photo clutter, mostly off the dishes,
+ * clear of the title and earlier notes.
  */
-function placeShareBubble({ halfWidth, food, foodRects, takenRects, clutter }) {
-  const blockedRects = [...SHARE_RESERVED_RECTS, ...takenRects];
+function placeShareBubble({ halfWidth, halfHeight, food, foodRects, takenRects, clutter }) {
   let best = null;
-  for (let centerY = SHARE_BUBBLE_HALF_HEIGHT + 24; centerY <= SHARE_IMAGE_HEIGHT - SHARE_BUBBLE_HALF_HEIGHT - 24; centerY += 16) {
+  for (let centerY = halfHeight + 24; centerY <= SHARE_IMAGE_HEIGHT - halfHeight - 24; centerY += 16) {
     for (let centerX = halfWidth + 24; centerX <= SHARE_IMAGE_WIDTH - halfWidth - 24; centerX += 16) {
       const rect = {
         left: centerX - halfWidth,
-        top: centerY - SHARE_BUBBLE_HALF_HEIGHT,
+        top: centerY - halfHeight,
         right: centerX + halfWidth,
-        bottom: centerY + SHARE_BUBBLE_HALF_HEIGHT
+        bottom: centerY + halfHeight
       };
-      if (blockedRects.some((blocked) => rectOverlapArea(rect, blocked) > 0)) continue;
+      if (takenRects.some((blocked) => rectOverlapArea(rect, blocked) > 0)) continue;
       const foodOverlap = foodRects.reduce((sum, other) => sum + rectOverlapArea(rect, other), 0) / rectArea(rect);
       const gap = Math.hypot(
         Math.max(0, food.left - rect.right, rect.left - food.right),
@@ -525,11 +783,12 @@ function placeShareBubble({ halfWidth, food, foodRects, takenRects, clutter }) {
 }
 
 /**
- * Draws the dashed leader from the note's cloud edge towards the dish centre
- * and stops where the photo turns busy, so the arrow tip lands on the real
- * dish edge instead of crossing the food.
+ * Draws the hand-drawn arrow from the note's cloud edge towards the dish
+ * centre and stops where the photo turns busy, so the arrow tip lands on the
+ * real dish edge instead of crossing the food. Returns the curve and an open
+ * two-stroke arrowhead as SVG paths.
  */
-function shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth, food, clutter, bend }) {
+function shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth, halfHeight, food, clutter, bend }) {
   const foodX = (food.left + food.right) / 2;
   const foodY = (food.top + food.bottom) / 2;
   const deltaX = foodX - bubbleCenterX;
@@ -537,8 +796,7 @@ function shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth, food, clutter
   const length = Math.hypot(deltaX, deltaY) || 1;
   const unitX = deltaX / length;
   const unitY = deltaY / length;
-  const edgeDistance =
-    (halfWidth * 55) / Math.hypot(55 * unitX, halfWidth * unitY) + 10;
+  const edgeDistance = (halfWidth * halfHeight) / Math.hypot(halfHeight * unitX, halfWidth * unitY) + 18;
   const startX = bubbleCenterX + unitX * edgeDistance;
   const startY = bubbleCenterY + unitY * edgeDistance;
   let tipDistance = edgeDistance + 40;
@@ -551,10 +809,24 @@ function shareArrowPath({ bubbleCenterX, bubbleCenterY, halfWidth, food, clutter
   }
   const endX = bubbleCenterX + unitX * Math.min(tipDistance, length);
   const endY = bubbleCenterY + unitY * Math.min(tipDistance, length);
-  const curve = Math.min(40, (tipDistance - edgeDistance) * 0.18) * bend;
+  const curve = Math.min(50, (tipDistance - edgeDistance) * 0.25) * bend;
   const controlX = (startX + endX) / 2 - unitY * curve;
   const controlY = (startY + endY) / 2 + unitX * curve;
-  return `M ${Math.round(startX)} ${Math.round(startY)} Q ${Math.round(controlX)} ${Math.round(controlY)}, ${Math.round(endX)} ${Math.round(endY)}`;
+  const headLength = Math.hypot(endX - controlX, endY - controlY) || 1;
+  const backX = ((controlX - endX) / headLength) * 16;
+  const backY = ((controlY - endY) / headLength) * 16;
+  const wing = (sign) => `${Math.round(endX + backX * 0.87 - backY * 0.5 * sign)} ${Math.round(endY + backY * 0.87 + backX * 0.5 * sign)}`;
+  return `<path d="M ${Math.round(startX)} ${Math.round(startY)} Q ${Math.round(controlX)} ${Math.round(controlY)}, ${Math.round(endX)} ${Math.round(endY)}"/><path d="M ${wing(1)} L ${Math.round(endX)} ${Math.round(endY)} L ${wing(-1)}"/>`;
+}
+
+function isFrameFilling(box) {
+  return box.width > 0.72 || box.height > 0.72;
+}
+
+function boxHoldsCenter(outer, inner) {
+  const centerX = inner.x + inner.width / 2;
+  const centerY = inner.y + inner.height / 2;
+  return centerX >= outer.x && centerX <= outer.x + outer.width && centerY >= outer.y && centerY <= outer.y + outer.height;
 }
 
 function boxToRect(box) {
@@ -578,16 +850,6 @@ function rectOverlapArea(first, second) {
   const width = Math.min(first.right, second.right) - Math.max(first.left, second.left);
   const height = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
   return width > 0 && height > 0 ? width * height : 0;
-}
-
-function shareDiaryNote(label, index) {
-  const name = cleanText(label);
-  if (/咖啡|茶|奶|酒|可乐|汽水|果汁|饮料/.test(name)) return "清爽微甜，刚刚好";
-  if (/汤|粥|羹/.test(name)) return "暖乎乎的一口";
-  if (/面|粉|饭|饺|包|饼/.test(name)) return "一口下去，好满足";
-  if (/鸡|鸭|鱼|虾|牛|羊|猪|肉|排骨|海参/.test(name)) return "香香的，太下饭啦";
-  if (/菜|花|瓜|豆|笋|菇|藕|茄|椒|芽/.test(name)) return "清爽脆嫩，刚刚好";
-  return ["今天也吃得很幸福", "这一口值得记下来", "刚刚好的小满足"][index % 3];
 }
 
 function shareLabel(label) {
@@ -839,7 +1101,6 @@ module.exports._internals = {
   buildShareImagePrompt,
   buildShareOverlaySvg,
   measureShareClutter,
-  shareDiaryNote,
   shareLabel,
   dashscopeConfig,
   getMealShareImageTask,

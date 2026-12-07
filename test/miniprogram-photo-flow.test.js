@@ -33,13 +33,22 @@ test("direct image request sends the temporary file as binary data", async () =>
     assert.equal(requestOptions.header["content-type"], "application/octet-stream");
     assert.equal(requestOptions.data.byteLength, 3);
     assert.match(requestOptions.url, /householdId=household-1/);
-    assert.match(requestOptions.url, /clientBuild=1\.3\.2/);
+    assert.match(requestOptions.url, /clientBuild=1\.3\.3/);
     assert.equal(result.analysis.totalCalories, 123);
   } finally {
     delete require.cache[require.resolve(apiPath)];
     global.wx = previousGlobals.wx;
     global.getApp = previousGlobals.getApp;
   }
+});
+
+test("a failed photo names the real cause: the phone's network, the model being slow, or nothing technical", () => {
+  const { readablePhotoError } = require(path.join(projectRoot, "miniprogram/utils/api.js"));
+  assert.equal(readablePhotoError("request:fail timeout"), "网络太慢，等了很久没回音，换个网络再试");
+  assert.equal(readablePhotoError("The operation was aborted due to timeout"), "识别服务这会儿太忙，稍后再试一次");
+  assert.equal(readablePhotoError("千问 VL 没有返回可解析结果"), "识别服务没给出结果，稍后再试一次");
+  assert.equal(readablePhotoError("图片过大，请压缩后再试"), "照片太大了，裁小一点再传");
+  assert.equal(readablePhotoError("没有找到当天的照片记录"), "没有找到当天的照片记录");
 });
 
 test("development preview clears local cache once without affecting release builds", () => {
@@ -78,7 +87,7 @@ test("development preview clears local cache once without affecting release buil
 test("re-upload replaces the current photo and auto-generates a share image after recognition", () => {
   const source = fs.readFileSync(path.join(projectRoot, "miniprogram/pages/home/index.js"), "utf8");
   const template = fs.readFileSync(path.join(projectRoot, "miniprogram/pages/home/index.wxml"), "utf8");
-  assert.match(source, /plan\.afterPhotos = \[photo\]/);
+  assert.match(source, /currentPlan\.afterPhotos = \[photo\]/);
   assert.match(source, /this\.analyzeMealPhoto\(photo\.id, \{ filePath \}\)/);
   const uploadStart = source.indexOf("async uploadMealPhoto() {");
   const uploadEnd = source.indexOf("confirmPhotoReplacement() {", uploadStart);
@@ -93,7 +102,7 @@ test("re-upload replaces the current photo and auto-generates a share image afte
   assert.match(source, /shareTaskId:\s*payload\.shareTaskId/);
   assert.match(source, /await this\.generateMealSharePhoto\(photoId, \{ image, analysis: payload\.analysis, quiet: true, dateKey \}\)/);
   assert.match(source, /async generateSharePhoto\(event\) \{\s*this\.generateMealSharePhoto/);
-  assert.match(template, /饭后拍一张/);
+  assert.match(template, /做好饭拍一张/);
   assert.match(template, /\{\{item\.totalCalories\}\}/);
   assert.match(template, /\{\{item\.calories\}\} kcal/);
   assert.doesNotMatch(source, /MAX_DAILY_PHOTO_ANALYSIS_ATTEMPTS|今天的 3 次照片识别已用完/);
@@ -105,6 +114,7 @@ test("selecting a photo starts recognition, and replacing it asks only once", as
   const stateUtils = require(path.join(projectRoot, "miniprogram/utils/state.js"));
   const previousGlobals = { Page: global.Page, wx: global.wx, getApp: global.getApp };
   let pageConfig;
+  let page;
   let chooseCallback;
   const toasts = [];
   const modalTitles = [];
@@ -124,11 +134,14 @@ test("selecting a photo starts recognition, and replacing it asks only once", as
       },
       pageScrollTo() {},
       showToast: (options) => toasts.push(options.title),
+      // On a phone the system picker hides the page, so onShow runs before the picker returns.
       chooseMedia: (options) => {
+        page.onShow();
         chooseCallback = Promise.resolve(
           options.success({ tempFiles: [{ tempFilePath: "/mock-input/photo.jpg" }] })
         );
       },
+      request: ({ success }) => success({ statusCode: 404, data: { error: "没有找到当天的照片记录" } }),
       compressImage() {},
       getFileSystemManager: () => ({
         readFileSync: () => Buffer.from("photo-bytes").toString("base64"),
@@ -144,7 +157,7 @@ test("selecting a photo starts recognition, and replacing it asks only once", as
 
     delete require.cache[require.resolve(pagePath)];
     require(pagePath);
-    const page = {
+    page = {
       ...pageConfig,
       data: { ...pageConfig.data, authLoading: false, householdId: "household-test" },
       state: stateUtils.createDefaultState(),
@@ -181,6 +194,73 @@ test("selecting a photo starts recognition, and replacing it asks only once", as
     await Promise.race([chooseCallback, new Promise((resolve) => setTimeout(resolve, 50))]);
     assert.deepEqual(modalTitles, ["AI 照片处理说明", "换一张照片？"]);
     assert.equal(page.data.photos.length, 1);
+  } finally {
+    delete require.cache[require.resolve(pagePath)];
+    global.Page = previousGlobals.Page;
+    global.wx = previousGlobals.wx;
+    global.getApp = previousGlobals.getApp;
+  }
+});
+
+test("重新生成分享图 sends back the handwritten subtitle, side note and dish comments the server wrote", async () => {
+  const pagePath = path.join(projectRoot, "miniprogram/pages/home/index.js");
+  const stateUtils = require(path.join(projectRoot, "miniprogram/utils/state.js"));
+  const previousGlobals = { Page: global.Page, wx: global.wx, getApp: global.getApp };
+  let pageConfig;
+  const shareRequests = [];
+  const storage = {};
+  try {
+    global.getApp = () => ({ globalData: { apiBase: "https://api.wife-kitchen.com" } });
+    global.Page = (config) => {
+      pageConfig = config;
+    };
+    global.wx = {
+      showToast() {},
+      request: (options) => {
+        shareRequests.push(options.data);
+        options.success({ statusCode: 200, data: { shareImage: "data:image/jpeg;base64,AAAA", shareStatus: "SUCCEEDED" } });
+      },
+      getStorageSync: (key) => storage[key],
+      setStorageSync: (key, value) => {
+        storage[key] = value;
+      },
+      removeStorageSync() {}
+    };
+    delete require.cache[require.resolve(pagePath)];
+    require(pagePath);
+    const page = {
+      ...pageConfig,
+      data: { ...pageConfig.data, authLoading: false, householdId: "household-test", dateKey: "2026-12-08" },
+      state: stateUtils.createDefaultState(),
+      photoImages: {},
+      resumingShareTasks: new Set(),
+      setData(patch, callback) {
+        this.data = { ...this.data, ...patch };
+        if (callback) callback();
+      },
+      queueRemoteSave() {}
+    };
+    stateUtils.ensurePlan(page.state, "2026-12-08").afterPhotos = [
+      { id: "photo-1", dateKey: "2026-12-08", imageOmitted: true, remoteStored: true, analysisStatus: "loading" }
+    ];
+    // The first recognition stores the server's analysis on the photo, as analyzeMealPhoto does.
+    page.patchPhoto("photo-1", {
+      analysis: {
+        totalCalories: 320,
+        subtitle: "暖橙入心 舒适满溢",
+        sideNote: "一碗温柔 满屋香气",
+        items: [{ label: "南瓜浓汤", comment: "橙润顺滑！清香扑鼻~", calories: 280, bbox: { x: 0.3, y: 0.3, width: 0.4, height: 0.4 } }]
+      },
+      analysisStatus: "done",
+      shareStatus: "failed"
+    }, "2026-12-08");
+
+    await page.generateMealSharePhoto("photo-1", { quiet: true });
+
+    const sent = shareRequests[0].analysis;
+    assert.equal(sent.subtitle, "暖橙入心 舒适满溢");
+    assert.equal(sent.sideNote, "一碗温柔 满屋香气");
+    assert.equal(sent.items[0].comment, "橙润顺滑！清香扑鼻~");
   } finally {
     delete require.cache[require.resolve(pagePath)];
     global.Page = previousGlobals.Page;

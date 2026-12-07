@@ -138,7 +138,7 @@ function parseRecipeApiPayload(payload, sourceUrl, recipeId = "") {
       if (typeof item === "string") return cleanText(item);
       return cleanText(`${item?.name || ""} ${item?.amount || ""}`);
     })
-    .filter(Boolean)
+    .filter(isIngredientLine)
     .slice(0, 40);
   const stepDetails = (Array.isArray(recipe.instruction) ? recipe.instruction : [])
     .map((step) => ({
@@ -159,6 +159,11 @@ function parseRecipeApiPayload(payload, sourceUrl, recipeId = "") {
     stepDetails,
     note: cleanText(recipe.desc || recipe.summary || "").slice(0, 120)
   };
+}
+
+/** 下厨房 splits long ingredient lists with group headers such as "#臭豆腐汁"; those are labels, not ingredients. */
+function isIngredientLine(text) {
+  return Boolean(text) && !text.startsWith("#");
 }
 
 function extractRecipeId(sourceUrl) {
@@ -255,7 +260,7 @@ function parseRecipePage(html, sourceUrl) {
     firstText(recipeJson?.name) || metadata["og:title"] || metadata.title || "新菜谱"
   );
   const description = firstText(recipeJson?.description) || metadata["og:description"] || "";
-  const ingredients = normalizeLines(recipeJson?.recipeIngredient);
+  const ingredients = normalizeLines(recipeJson?.recipeIngredient).filter(isIngredientLine);
   const jsonStepDetails = normalizeInstructionDetails(recipeJson?.recipeInstructions, sourceUrl);
   const jsonSteps = jsonStepDetails.map((step) => step.text).filter(Boolean);
   const stepDetails = mergeStepDetails(extractStepDetails(html, sourceUrl), jsonStepDetails);
@@ -287,7 +292,7 @@ function parseReadableRecipeMarkdown(markdown, sourceUrl) {
   const ingredients = ingredientsSection
     .split(/\n+/)
     .map(cleanMarkdownLine)
-    .filter((line) => line && !/^[-|:\s]+$/.test(line) && !/^(食材|用料)\s*(用量)?$/.test(line))
+    .filter((line) => isIngredientLine(line) && !/^[-|:\s]+$/.test(line) && !/^(食材|用料)\s*(用量)?$/.test(line))
     .slice(0, 40);
   const recipeSection = firstMatch(
     text,

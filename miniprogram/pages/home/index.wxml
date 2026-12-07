@@ -5,7 +5,7 @@
     <view class="brand">
       <view class="brand-copy">
         <view class="title">{{navTitle}}</view>
-        <view class="subtitle">{{navSubtitle}}</view>
+        <view wx:if="{{navSubtitle}}" class="subtitle">{{navSubtitle}}</view>
       </view>
       <button wx:if="{{householdId}}" class="topbar-settings" aria-label="我们家设置" bindtap="openMealSettings">
         <image class="icon" src="/assets/icons/home.svg"></image>
@@ -75,6 +75,7 @@
     </view>
 
     <block wx:if="{{showWife}}">
+      <view wx:if="{{copy.orderNote && !showOrderConfirmation}}" class="side-note">{{copy.orderNote}}</view>
       <view wx:if="{{showOrderConfirmation}}" class="order-confirmation">
         <view class="confirmation-title">定好啦</view>
         <view class="subtitle">{{dateTitle}} · {{submittedTimeText}}</view>
@@ -96,7 +97,8 @@
             </view>
           </view>
         </view>
-        <view wx:if="{{notifyText}}" class="notify-result">{{notifyText}}</view>
+        <view wx:if="{{cookConfirmedText}}" class="notify-result">{{cookConfirmedText}}</view>
+        <view wx:elif="{{notifyText}}" class="notify-result">{{notifyText}}</view>
         <button class="button primary confirmation-primary" bindtap="goKitchenAfterOrder">去厨房看看</button>
         <button class="text-link" bindtap="editSubmittedOrder">还想改改</button>
       </view>
@@ -227,7 +229,7 @@
     </block>
 
     <block wx:elif="{{showHusband}}">
-      <view wx:if="{{notifyTemplateId}}" class="notify-card">
+      <view wx:if="{{notifyTemplateId && !isOrderer}}" class="notify-card">
         <image class="icon" src="/assets/icons/bell.svg"></image>
         <view class="notify-copy">
           <view class="order-name">{{notifyCredits ? '她下单会提醒你' : '她下单时提醒我'}}</view>
@@ -241,21 +243,23 @@
           <view>
             <view class="section-title">
               <image class="icon small" src="/assets/icons/pot.svg"></image>
-              <text>今天做什么</text>
+              <text>{{copy.kitchenTitle}}</text>
             </view>
             <view class="subtitle">{{kitchenStatus}}</view>
           </view>
           <view class="panel-actions">
-            <button class="text-link" bindtap="editMenuFromKitchen">帮她点</button>
+            <button class="text-link" bindtap="editMenuFromKitchen">{{copy.kitchenAction}}</button>
           </view>
         </view>
-        <view wx:if="{{!canViewMenu}}" class="note-line">还没人点菜。可以等等她，或者先帮她点。</view>
+        <view wx:if="{{!canViewMenu}}" class="note-line">{{copy.kitchenEmpty}}</view>
         <block wx:else>
+          <button wx:if="{{showCookConfirm}}" class="button primary cook-confirm" bindtap="confirmMenuReceived">收到，开始准备</button>
+          <view wx:elif="{{cookConfirmedText && !isOrderer}}" class="side-note">{{cookConfirmedText}}</view>
           <view wx:for="{{husbandMeals}}" wx:key="meal" class="cook-meal {{item.skipped || item.elapsed || item.empty ? 'off' : ''}}">
             <view class="meal-summary-head">
               <image class="icon small" src="/assets/icons/{{item.icon}}-soft.svg"></image>
               <text class="meal-summary-label">{{item.label}}</text>
-              <text wx:if="{{item.skipped || item.elapsed || item.empty}}" class="muted">{{item.skipped ? '她说不吃' : item.elapsed ? '过了' : '没安排'}}</text>
+              <text wx:if="{{item.skipped || item.elapsed || item.empty}}" class="muted">{{item.skipped ? copy.skippedNote : item.elapsed ? '过了' : '没安排'}}</text>
               <text wx:else class="count-badge">{{item.totalCount}}</text>
             </view>
             <view wx:if="{{!item.skipped && !item.elapsed && !item.empty}}">
@@ -275,7 +279,7 @@
                 <view class="wish-title-row">
                   <view class="wish-tag">
                     <image class="icon tiny" src="/assets/icons/sparkle-yolk.svg"></image>
-                    <text>她许愿「{{item.name}}」</text>
+                    <text>{{copy.wishPrefix}}「{{item.name}}」</text>
                   </view>
                   <text class="wish-status">{{item.statusText}}</text>
                 </view>
@@ -303,7 +307,7 @@
                 </block>
                 <view wx:else class="note-line">{{item.error}}</view>
                 <view class="wish-actions">
-                  <button wx:if="{{item.hasRecipe}}" class="button primary compact" data-id="{{item.id}}" bindtap="acceptWish">
+                  <button wx:if="{{item.hasRecipe && !isOrderer}}" class="button primary compact" data-id="{{item.id}}" bindtap="acceptWish">
                     <image class="icon small" src="/assets/icons/check-white.svg"></image>
                     <text>接了，加进菜单</text>
                   </button>
@@ -321,7 +325,7 @@
           <view>
             <view class="section-title">
               <image class="icon small" src="/assets/icons/basket.svg"></image>
-              <text>要买的</text>
+              <text>{{copy.shoppingTitle}}</text>
               <text wx:if="{{shoppingLeft}}" class="count-badge">{{shoppingLeft}}</text>
             </view>
             <view wx:if="{{shoppingGroups.length && !shoppingLeft}}" class="subtitle">都买齐了</view>
@@ -399,7 +403,7 @@
         <view>
           <view class="section-title">
             <image class="icon small" src="/assets/icons/camera.svg"></image>
-            <text>饭后拍一张</text>
+            <text>做好饭拍一张</text>
           </view>
           <view class="subtitle">{{photoPanelSubtitle}}</view>
         </view>
@@ -430,10 +434,11 @@
           <view wx:if="{{item.shareEtaText}}" class="share-progress-meta">{{item.shareEtaText}}</view>
           <view wx:if="{{item.shareEtaText}}" class="share-progress-track"><view class="share-progress-bar"></view></view>
         </view>
+        <view wx:if="{{item.failureText}}" class="photo-failure">{{item.failureText}}</view>
         <view wx:if="{{item.analysis}}" class="calorie-box">
           <view>
             <text class="calorie-number">{{item.totalCalories}}</text>
-            <text class="calorie-unit">千卡左右</text>
+            <text class="calorie-unit">kcal</text>
           </view>
           <text class="muted">{{item.confidenceText}}</text>
         </view>
@@ -502,7 +507,7 @@
         <view class="settings-row">
           <view class="settings-label">
             <image class="icon small" src="/assets/icons/image.svg"></image>
-            <text class="order-name">家里的照片</text>
+            <text class="order-name">封面照片</text>
           </view>
           <button class="button ghost compact" bindtap="changeHouseholdCover">{{coverActionText}}</button>
         </view>
@@ -527,6 +532,51 @@
           <button class="button ghost compact" bindtap="leaveHousehold">换</button>
         </view>
         <button class="privacy-contract-link" bindtap="openPrivacyContract">隐私保护指引</button>
+      </view>
+    </view>
+
+    <view wx:if="{{recipeVersionOpen}}" class="settings-mask" bindtap="closeRecipeVersions">
+      <view class="meal-settings-card version-card" catchtap="noop">
+        <view class="meal-settings-head">
+          <view>
+            <view class="section-title">「{{recipeVersionQuery}}」选哪种做法</view>
+            <view class="subtitle">{{recipeVersionChoices.length > 1 ? '这批有 ' + recipeVersionChoices.length + ' 种，点开看完整做法' : '这批只找到一种，不合适就换一批'}}</view>
+          </view>
+          <button class="sheet-close" aria-label="关闭" bindtap="closeRecipeVersions">
+            <image class="icon small" src="/assets/icons/close.svg"></image>
+          </button>
+        </view>
+        <scroll-view class="version-scroll" scroll-y="true">
+          <view
+            wx:for="{{recipeVersionChoices}}"
+            wx:key="index"
+            class="version-option {{item.index === recipeVersionIndex ? 'selected' : ''}}"
+          >
+            <button class="version-summary" data-index="{{item.index}}" bindtap="chooseRecipeVersion">
+              <view class="version-summary-text">
+                <text class="identity-title">{{item.name}}</text>
+                <text class="subtitle">{{item.meta}}</text>
+              </view>
+              <view class="version-radio"></view>
+            </button>
+            <view wx:if="{{item.index === recipeVersionIndex}}" class="version-detail">
+              <view wx:if="{{item.ingredients.length}}" class="mini-label">原料</view>
+              <view wx:if="{{item.ingredients.length}}" class="ingredient-tags">
+                <text class="ingredient-tag" wx:for="{{item.ingredients}}" wx:for-item="ingredient" wx:key="*this">{{ingredient}}</text>
+              </view>
+              <view class="mini-label version-steps-label">做法</view>
+              <view wx:for="{{item.steps}}" wx:for-item="step" wx:key="index" class="step-card">
+                <view class="step-index">{{step.index}}</view>
+                <view class="step-body"><view class="step-text">{{step.text}}</view></view>
+              </view>
+              <view wx:if="{{!item.steps.length}}" class="subtitle">这份菜谱没写步骤，加进来后可以在菜单里补</view>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="version-actions">
+          <button class="button ghost version-more" loading="{{recipeVersionRefreshing}}" disabled="{{recipeVersionRefreshing}}" bindtap="refreshRecipeVersions">换一批</button>
+          <button class="button primary version-confirm" disabled="{{recipeVersionRefreshing}}" bindtap="confirmRecipeVersion">就加这种</button>
+        </view>
       </view>
     </view>
 

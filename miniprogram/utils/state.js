@@ -216,7 +216,8 @@ function emptyPlan() {
     afterPhotos: [],
     submitted: false,
     submittedAt: null,
-    notificationUnread: false
+    notificationUnread: false,
+    cookConfirmedAt: null
   };
 }
 
@@ -314,6 +315,7 @@ function normalizePlan(plan) {
   normalized.submitted = Boolean(normalized.submitted);
   normalized.submittedAt = normalized.submittedAt || null;
   normalized.notificationUnread = Boolean(normalized.notificationUnread);
+  normalized.cookConfirmedAt = normalized.submitted ? normalized.cookConfirmedAt || null : null;
   return normalized;
 }
 
@@ -387,6 +389,7 @@ function normalizeMealAnalysis(value) {
   const items = Array.isArray(value.items)
     ? value.items.map((item) => ({
         label: String(item.label || "食物").slice(0, 24),
+        comment: String(item.comment || "").slice(0, 16),
         portion: String(item.portion || "可见份量").slice(0, 24),
         calorieReason: String(item.calorieReason || "按照片估算").slice(0, 32),
         calories: Math.max(0, Math.round(Number(item.calories) || 0)),
@@ -399,6 +402,9 @@ function normalizeMealAnalysis(value) {
     totalCalories: Math.max(0, Math.round(Number(value.totalCalories) || total)),
     confidence: ["low", "medium", "high"].includes(value.confidence) ? value.confidence : "medium",
     notes: String(value.notes || "根据照片做粗略估算，实际热量会受份量和做法影响。").slice(0, 120),
+    // The share image's handwriting; 重新生成分享图 sends this analysis back, so dropping them blanks the notes.
+    subtitle: String(value.subtitle || "").slice(0, 16),
+    sideNote: String(value.sideNote || "").slice(0, 16),
     items
   };
 }

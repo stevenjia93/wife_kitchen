@@ -489,27 +489,58 @@ test("异步分享图完成后叠加精确热量文字并返回 JPEG", async () 
   }
 });
 
-test("分享图叠加层使用克制的 ins 手账标题、粉色点缀和云朵注解", () => {
+test("分享图照参考图做 ins 手账：标题框、每道菜一朵云写菜名和短评", () => {
   const svg = buildShareOverlaySvg(
     {
       totalCalories: 680,
-      items: [{ label: "蒜蓉西兰花", calories: 120, bbox: { x: 0.62, y: 0.3, width: 0.22, height: 0.2 } }]
+      subtitle: "开心+美味=超满足!",
+      sideNote: "生活很苦 但美食很甜",
+      items: [
+        { label: "蒜蓉西兰花", comment: "清爽脆嫩😋", calories: 120, bbox: { x: 0.62, y: 0.3, width: 0.22, height: 0.2 } },
+        { label: "红烧肉", comment: "酱香浓郁 一口入魂", calories: 560, bbox: { x: 0.15, y: 0.55, width: 0.3, height: 0.25 } }
+      ]
     },
     plainTableClutter()
   );
-  assert.match(svg, /paper-grain/);
-  assert.match(svg, /今日份美食记录/);
-  assert.match(svg, /蒜蓉西兰花/);
-  assert.match(svg, /class="note-cloud"/);
-  assert.match(svg, /class="accent-pink"/);
-  assert.doesNotMatch(svg, /class="object-contour"/);
-  assert.doesNotMatch(svg, /stroke-dasharray="19 13"/);
-  assert.match(svg, /清爽脆嫩，刚刚好/);
-  assert.doesNotMatch(svg, /#F7E9C9/);
+  // A light table gets ink on a see-through white cloud; white handwriting would vanish there.
+  assert.match(svg, /<g class="title on-light">/);
+  assert.equal(svg.match(/class="cloud"/g).length, 2);
+  assert.equal(svg.match(/<g class="arrow on-light">/g).length, 2);
+  assert.match(svg, /class="pink"/);
+  // Text is drawn as glyph outlines, so the server's installed fonts never matter, and no NaN can cut it off.
+  assert.doesNotMatch(svg, /<text|NaN|kcal|font-family/);
   assert.equal(shareLabel("滑蛋汤（含蛋花与少量青豆）"), "滑蛋汤");
 });
 
-test("分享图注解云朵放在照片空白处，箭头指向菜品", async () => {
+test("深色照片用白字云朵，单道菜占满画面时仍标出菜名", () => {
+  const dark = measureShareClutter(Buffer.alloc(1024 * 1280 * 3, 40), { width: 1024, height: 1280, channels: 3 });
+  const svg = buildShareOverlaySvg(
+    { totalCalories: 280, items: [{ label: "红烧肉", calories: 280, bbox: { x: 0.02, y: 0.05, width: 0.95, height: 0.9 } }] },
+    dark
+  );
+  assert.match(svg, /<g class="note on-dark">/);
+  assert.match(svg, /<g class="title on-dark">/);
+  assert.equal(svg.match(/class="cloud"/g).length, 1);
+});
+
+test("特写照片也有小涂鸦和角落短句，占满画面的主菜和勺里的小份都标出来", () => {
+  const dark = measureShareClutter(Buffer.alloc(1024 * 1280 * 3, 40), { width: 1024, height: 1280, channels: 3 });
+  const svg = buildShareOverlaySvg(
+    {
+      totalCalories: 300,
+      sideNote: "一碗温柔 满屋香气",
+      items: [
+        { label: "玉米排骨汤", comment: "清甜暖胃", calories: 240, bbox: { x: 0.02, y: 0.02, width: 0.96, height: 0.96 } },
+        { label: "勺里的排骨", comment: "软烂入味", calories: 60, bbox: { x: 0.3, y: 0.35, width: 0.4, height: 0.3 } }
+      ]
+    },
+    dark
+  );
+  assert.equal(svg.match(/class="cloud"/g).length, 2);
+  assert.ok(svg.match(/class="doodle/g).length >= 4);
+});
+
+test("分享图云朵放在照片空白处，箭头指向菜品", async () => {
   const photo = await sharp({ create: { width: 1024, height: 1280, channels: 3, background: "#ECECE8" } })
     .composite([
       {
@@ -525,46 +556,30 @@ test("分享图注解云朵放在照片空白处，箭头指向菜品", async ()
   const svg = buildShareOverlaySvg(
     {
       totalCalories: 220,
-      items: [{ label: "番茄浓汤", calories: 220, bbox: { x: 0.2, y: 0.25, width: 0.6, height: 0.5 } }]
+      items: [{ label: "番茄浓汤", comment: "酸甜开胃！", calories: 220, bbox: { x: 0.2, y: 0.25, width: 0.6, height: 0.5 } }]
     },
     measureShareClutter(photo.data, photo.info)
   );
-  const label = /<text x="(\d+)" y="(\d+)" class="item-label">/.exec(svg);
-  const centerX = Number(label[1]);
-  const centerY = Number(label[2]) + 20;
-  const overlapsSoup = centerX + 165 > 252 && centerX - 165 < 772 && centerY + 62 > 380 && centerY - 62 < 900;
+  const cloud = /class="cloud" d="([^"]+)"/.exec(svg)[1].match(/-?\d+(\.\d+)?/g).map(Number);
+  const xs = cloud.filter((_, index) => index % 2 === 0);
+  const ys = cloud.filter((_, index) => index % 2 === 1);
+  const overlapsSoup = Math.max(...xs) > 252 && Math.min(...xs) < 772 && Math.max(...ys) > 380 && Math.min(...ys) < 900;
   assert.equal(overlapsSoup, false);
-  const arrowEnd = /class="doodle-arrow" d="[^"]*, (\d+) (\d+)"/.exec(svg);
+  const arrowEnd = /<g class="arrow on-(?:light|dark)"><path d="[^"]*, (\d+) (\d+)"/.exec(svg);
   const tipX = Number(arrowEnd[1]);
   const tipY = Number(arrowEnd[2]);
   assert.ok(tipX > 220 && tipX < 804 && tipY > 348 && tipY < 932, `arrow tip ${tipX},${tipY} should reach the soup edge`);
 });
 
-test("分享图提示词禁止模型渲染不可靠的文字和数字", () => {
+test("分享图提示词让模型只描盘子虚线轮廓，文字全部由程序叠加", () => {
   const prompt = buildShareImagePrompt({ totalCalories: 500, items: [] });
   assert.match(prompt, /不要生成任何文字、数字/);
   assert.match(prompt, /禁止全局偏黄、偏橙、偏棕/);
-  assert.match(prompt, /给 3 到 4 个最主要、边缘清楚的盘子或碗描绘真实物体轮廓/);
+  assert.match(prompt, /盘子、碗或篮子描边/);
+  assert.match(prompt, /白色虚线/);
   assert.match(prompt, /原图观感至少保留 95%/);
-  assert.match(prompt, /禁止用粗大的闭合圆圈/);
-  assert.match(prompt, /画面至少保留 65% 完全没有涂画的区域/);
   assert.match(prompt, /不要在图中添加气泡框、箭头、标题/);
-  assert.match(prompt, /输出必须高清/);
   assert.match(prompt, /保留原始食物/);
-  assert.match(prompt, /不要制作顶部或底部的大色块、大白卡、深色信息面板/);
-  const overlay = buildShareOverlaySvg(
-    {
-      totalCalories: 500,
-      items: [{ label: "番茄炒蛋", calories: 500, bbox: { x: 0.1, y: 0.1, width: 0.4, height: 0.4 } }]
-    },
-    plainTableClutter()
-  );
-  assert.match(overlay, /约 500 kcal/);
-  assert.match(overlay, /class="note-cloud"/);
-  assert.match(overlay, /class="doodle-arrow"/);
-  assert.match(overlay, /LXGW WenKai Lite/);
-  assert.doesNotMatch(overlay, /width="940" height="326"/);
-  assert.doesNotMatch(overlay, /仅按照片粗估/);
 });
 
 test("服务端会把上传图片统一转换为标准 JPEG", async () => {
