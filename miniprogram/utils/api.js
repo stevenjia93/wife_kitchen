@@ -1,5 +1,5 @@
 const AUTH_KEY = "wife-kitchen-mini-auth-v1";
-const CLIENT_BUILD = "1.3.2";
+const CLIENT_BUILD = "1.3.3";
 const DEV_CACHE_RESET_KEY = `wife-kitchen-dev-cache-reset-${CLIENT_BUILD}`;
 
 function requestApi(path, data, options = {}) {
@@ -125,6 +125,26 @@ function showToast(title, icon = "none") {
   wx.showToast({ title: String(title || ""), icon, duration: 1800 });
 }
 
+/**
+ * One plain sentence for a failed photo request, shown on the photo card. Raw causes are wx.request
+ * errMsg ("request:fail timeout"), the "请求失败：<status>" fallback above, or a model provider message
+ * in English; server messages already written in Chinese pass through unchanged, except the ones naming the
+ * model vendor. Only a wx.request timeout is the phone's network: the server's own call to the model times out
+ * at 60s, before the phone's 120s, and comes back as "The operation was aborted due to timeout".
+ */
+function readablePhotoError(message) {
+  const text = String(message || "");
+  if (/request:fail.*timeout/i.test(text)) return "网络太慢，等了很久没回音，换个网络再试";
+  if (/timeout|超时/i.test(text)) return "识别服务这会儿太忙，稍后再试一次";
+  if (/request:fail|网络请求失败/i.test(text)) return "网络没连上，检查网络后再试";
+  if (/请求失败：413|过大|太大/.test(text)) return "照片太大了，裁小一点再传";
+  if (/请求失败：429|Throttling|rate limit/i.test(text)) return "试得有点频繁，过一分钟再试";
+  if (/inappropriate|DataInspection/i.test(text)) return "这张没通过内容审核，换一张只拍菜的";
+  if (/请求失败：5\d\d/.test(text)) return "服务器开小差了，稍后再试";
+  if (/[\u4e00-\u9fa5]/.test(text) && !/\u5343\u95ee|\u963f\u91cc\u4e91|\u767e\u70bc/.test(text)) return text;
+  return "识别服务没给出结果，稍后再试一次";
+}
+
 function requirePrivacyAuthorization() {
   if (!wx.requirePrivacyAuthorize) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -141,6 +161,7 @@ module.exports = {
   AUTH_KEY,
   CLIENT_BUILD,
   loginWithWechat,
+  readablePhotoError,
   requestImageFile,
   requestApi,
   resetDevelopmentCacheOnce,

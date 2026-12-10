@@ -95,6 +95,7 @@ test("parses all illustrated steps from the Xiachufang public JSON response", ()
         desc: "图文菜谱",
         ingredient: [
           { name: "干海参", amount: "3根" },
+          { name: "#葱油", amount: "" },
           { name: "葱白", amount: "8段" }
         ],
         image: {

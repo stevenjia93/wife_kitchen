@@ -2,6 +2,7 @@ const stateUtils = require("../../utils/state");
 const {
   AUTH_KEY,
   loginWithWechat,
+  readablePhotoError,
   requestApi,
   requestImageFile,
   resetDevelopmentCacheOnce,
@@ -24,6 +25,52 @@ const IDENTITY_KEY = "wife-kitchen-mini-identity-v1";
 /** Each side has its own accent: the orderer gets rose, the cook keeps cobalt. Values are icon file suffixes. */
 const roleAccents = { wife: "rose", husband: "brand" };
 const roleLabels = { wife: "点菜的", husband: "做饭的" };
+/**
+ * Copy that depends on whose phone this is. The orderer reads the kitchen as his side; the cook reads the
+ * order tab as helping her. Before a side is picked the identity sheet covers the page, and the cook's
+ * wording is shown underneath. Plans do not record who submitted, and either side may, so the cook's kitchen
+ * says what was decided, not that she decided it.
+ */
+const sideCopy = {
+  wife: {
+    kitchenTitle: "他要做的",
+    kitchenAction: "去点菜",
+    kitchenEmpty: "你点好后，他在这里就能看到。",
+    kitchenDone: "定好了，他照着这里准备",
+    kitchenDraft: "还没定，定好了他才开始准备",
+    shoppingTitle: "他要买的",
+    shoppingWaiting: "你定好菜单后，这里会列出来。",
+    skippedNote: "不吃",
+    wishPrefix: "你许愿",
+    wishDecline: "不点了",
+    orderNote: "",
+    notifySending: "正在告诉他…",
+    notifySent: "已经提醒他啦",
+    notifyOff: "他还没开下单提醒，喊他一声吧",
+    notifyAlone: "他还没进这个家，先发邀请给他",
+    notifyDisabled: "菜单已经同步到厨房",
+    confirmedNote: "他收到了，开始准备"
+  },
+  husband: {
+    kitchenTitle: "要做的",
+    kitchenAction: "帮她点",
+    kitchenEmpty: "可以等等她，或者先帮她点。",
+    kitchenDone: "定好了，点开菜看做法",
+    kitchenDraft: "还没定，先别急着买菜",
+    shoppingTitle: "要买的",
+    shoppingWaiting: "她定好菜单后，这里会列出来。",
+    skippedNote: "她说不吃",
+    wishPrefix: "她许愿",
+    wishDecline: "这次不做",
+    orderNote: "你在帮她点，定好后她那边也看得到。",
+    notifySending: "正在同步给她…",
+    notifySent: "她打开就能看到",
+    notifyOff: "她打开就能看到",
+    notifyAlone: "她打开就能看到",
+    notifyDisabled: "她打开就能看到",
+    confirmedNote: "她知道你在准备了"
+  }
+};
 /** Set once the user has agreed to AI photo processing, so later uploads need no second dialog. */
 const AI_PHOTO_CONSENT_KEY = "wife-kitchen-mini-ai-photo-consent-v1";
 const AI_PHOTO_NOTICE =
@@ -100,6 +147,11 @@ Page({
     menuOpen: false,
     recipeInput: "",
     recipeLoading: false,
+    recipeVersionOpen: false,
+    recipeVersionQuery: "",
+    recipeVersionIndex: 0,
+    recipeVersionChoices: [],
+    recipeVersionRefreshing: false,
     detailOpen: false,
     detailDish: null,
     detailRecipeLoading: false,
@@ -233,7 +285,7 @@ Page({
       householdId: this.data.householdId,
       payload: compactStateForStorage(this.state, { stripLocalPhotoPaths: true })
     });
-    this.setData({ status: "已同步，两边都看得到" });
+    this.setData({ status: "" });
   },
 
   refreshView() {
@@ -260,6 +312,7 @@ Page({
     const activeDish = dishes[featuredIndex] || null;
     const orderVisible = canViewOrder(plan, dateKey);
     const activeTab = this.data.activeTab || "wife";
+    const copy = sideCopyFor(this.data.role);
     const hasMenuDraft = selectedDishCount(plan) + wishCount(plan) > 0 || mealOrder.some((meal) => plan.skipped[meal]);
     const shopping = orderVisible ? aggregateShoppingList(this.state, plan) : [];
     const photos = (plan.afterPhotos || []).map((photo) => this.buildPhotoView(photo));
@@ -274,7 +327,7 @@ Page({
 
     this.setData({
       navTitle: this.data.householdName || "老婆点菜老公做",
-      navSubtitle: this.data.householdId ? this.data.status : this.data.authLoading ? "正在认人…" : "先建个家，或者点开他发来的邀请",
+      navSubtitle: this.data.householdId ? this.data.status : this.data.authLoading ? "正在认人…" : "先建个家，或者点开另一半发来的邀请",
       householdCover: this.state.householdCover || "",
       hasHouseholdCover: Boolean(this.state.householdCover),
       coverActionText: this.state.householdCover ? "换封面" : "加封面",
@@ -294,6 +347,8 @@ Page({
       pendingText: pending.map((meal) => mealLabels[meal]).join("、"),
       orderStatus: plan.submitted ? `${formatTime(plan.submittedAt)} 定好了` : pending.length ? `${pending.map((meal) => mealLabels[meal]).join("、")}还没想好` : "都想好了",
       submittedTimeText: formatTime(plan.submittedAt),
+      cookConfirmedText: orderVisible && plan.cookConfirmedAt ? `${copy.confirmedNote} · ${formatTime(plan.cookConfirmedAt)}` : "",
+      showCookConfirm: orderVisible && this.data.role !== "wife" && !plan.cookConfirmedAt && isEditableDate(dateKey),
       confirmationItemCount: selectedDishCount(plan) + wishCount(plan),
       mealTabs: visibleMealKeys.map((meal) => ({
         key: meal,
@@ -334,8 +389,10 @@ Page({
       husbandMeals: this.buildHusbandMeals(plan, elapsedSet, visibleMealKeys),
       canViewOrder: orderVisible,
       canViewMenu: orderVisible || hasMenuDraft,
-      kitchenStatus: orderVisible ? "她定好了，点开菜看做法" : hasMenuDraft ? "她还在挑，先别急着买菜" : "今天还没点菜",
-      shoppingEmptyText: orderVisible ? "今天不用买菜。" : "她定好菜单后，这里会列出要买的。",
+      isOrderer: this.data.role === "wife",
+      copy,
+      kitchenStatus: orderVisible ? copy.kitchenDone : hasMenuDraft ? copy.kitchenDraft : "还没点菜",
+      shoppingEmptyText: orderVisible ? "今天不用买菜。" : copy.shoppingWaiting,
       shoppingGroups: groupedShoppingList(shopping).map((group) => ({
         group: group.group,
         items: group.items.map((item) => ({
@@ -353,7 +410,7 @@ Page({
       showUploadButton: isEditableDate(dateKey),
       photoPanelSubtitle: photos.length
         ? "再拍一张会替换掉这张"
-        : "吃之前拍一张，顺便估估热量",
+        : "趁菜还满着拍，顺便估估热量",
       uploadPhotoText: photoBusy
         ? "正在看照片…"
         : photos.length
@@ -631,6 +688,12 @@ Page({
       canSaveShare: Boolean(photo.shareImage),
       canGenerateShare: Boolean(analysis && !photo.shareImage && (originalImage || photo.remoteStored) && !shareStillRunning),
       generateShareText: photo.shareStatus === "failed" ? "重新生成分享图" : "生成分享图",
+      failureText:
+        photo.analysisStatus === "failed"
+          ? `没估出来：${readablePhotoError(photo.analysisError)}`
+          : photo.shareStatus === "failed" && !photo.shareImage && photo.shareError
+            ? `分享图没做成：${readablePhotoError(photo.shareError)}`
+            : "",
       shareEtaText: shareStillRunning ? "通常 1–3 分钟，关闭后重新打开也会继续" : "",
       statusText:
         shareStillRunning
@@ -784,7 +847,7 @@ Page({
         householdId: household.id,
         householdName: household.name,
         householdRole: household.role || "member",
-        status: "已同步，两边都看得到",
+        status: "",
         syncing: false
       });
       if (switching) this.applySavedRole(household.id);
@@ -835,11 +898,7 @@ Page({
       success: async (result) => {
         if (result[templateId] !== "accept") return showToast("这次没开，下次也可以再点");
         try {
-          const payload = await requestApi("/api/order-notify", {
-            action: "subscribe",
-            householdId: this.data.householdId
-          });
-          this.setData({ notifyCredits: payload.credits || 0 });
+          await this.addNotifyCredit();
           showToast("好，她下单就提醒你", "success");
         } catch (error) {
           showToast(error.message || "提醒没开成");
@@ -847,6 +906,54 @@ Page({
       },
       fail: (error) => showToast(error.errMsg || "提醒没开成")
     });
+  },
+
+  /**
+   * Asked while she submits, so his answer (收到 / 接了许愿 / 这次不做) reaches her. Called inside the
+   * submit tap for the same reason as subscribeOrderNotify; declining only means no push this time.
+   */
+  subscribeReplyNotify() {
+    const templateId = this.data.notifyTemplateId;
+    if (!templateId) return;
+    wx.requestSubscribeMessage({
+      tmplIds: [templateId],
+      success: async (result) => {
+        if (result[templateId] !== "accept") return;
+        try {
+          await this.addNotifyCredit();
+        } catch (error) {
+          showToast(`他回复时没法提醒你：${error.message}`);
+        }
+      },
+      fail: (error) => console.warn("回复提醒订阅框没有弹出", { errMsg: error.errMsg })
+    });
+  },
+
+  async addNotifyCredit() {
+    const payload = await requestApi("/api/order-notify", { action: "subscribe", householdId: this.data.householdId });
+    this.setData({ notifyCredits: payload.credits || 0 });
+  },
+
+  /** Tells her side what the cook decided. Saves first so the plan she opens matches the push. */
+  async sendCookReply(dateKey, reply) {
+    try {
+      clearTimeout(this.remoteSaveTimer);
+      await this.saveRemoteState();
+      await requestApi("/api/order-notify", { action: "reply", householdId: this.data.householdId, dateKey, ...reply });
+    } catch (error) {
+      showToast(`没能告诉她：${error.message || "网络不太好"}`);
+    }
+  },
+
+  confirmMenuReceived() {
+    const dateKey = this.data.dateKey;
+    const plan = ensurePlan(this.state, dateKey);
+    if (!plan.submitted) return showToast("她还没定好菜单");
+    // A quick second tap lands before the button re-renders; one answer per order is one push.
+    if (plan.cookConfirmedAt) return showToast("已经告诉她了");
+    plan.cookConfirmedAt = new Date().toISOString();
+    this.persistState({ remote: false });
+    this.sendCookReply(dateKey, { event: "confirmed" });
   },
 
   leaveHousehold() {
@@ -871,6 +978,8 @@ Page({
   /** Opens this phone's side of the household, or asks which side it is on first entry. */
   applySavedRole(householdId) {
     const role = savedRoles()[householdId] || "";
+    // Submit results were written for the previous household and side; keyed only by date, they would leak.
+    this.notifyResults = {};
     this.setData({
       role,
       activeTab: this.launchTab || role || "wife",
@@ -891,6 +1000,7 @@ Page({
     const role = event.currentTarget.dataset.role;
     if (!roleLabels[role]) throw new Error(`unknown role ${role}`);
     wx.setStorageSync(IDENTITY_KEY, { ...savedRoles(), [this.data.householdId]: role });
+    this.notifyResults = {};
     this.setData(
       { role, activeTab: role, identityPickerOpen: false, menuOpen: false, detailOpen: false },
       () => this.refreshView()
@@ -1006,7 +1116,7 @@ Page({
           this.state.householdCover = cover;
           this.persistState();
           wx.hideLoading();
-          showToast("家庭封面已更新", "success");
+          showToast("封面已更新", "success");
         } catch (error) {
           wx.hideLoading();
           showToast(error.message || "封面更新失败");
@@ -1259,36 +1369,102 @@ Page({
     this.setData({ recipeInput: event.detail.value });
   },
 
+  /**
+   * A link names one recipe, so it goes straight into the menu. A dish name has several versions on
+   * Xiachufang (臭豆腐 can be fried, steamed or Changsha style), so those open a sheet to pick one first.
+   */
   async importRecipe() {
     const input = String(this.data.recipeInput || "").trim();
     if (!input) return showToast("贴个下厨房链接，或者写个菜名");
     this.setData({ recipeLoading: true });
     try {
-      const isUrl = /^https?:\/\//i.test(input);
-      const payload = await requestApi(
-        isUrl ? "/api/import-recipe" : "/api/search-recipe",
-        isUrl
-          ? { url: input, includeImages: false, includeStepImages: false }
-          : { query: input, includeImages: false, includeStepImages: false }
-      );
-      const dish = dishFromRecipe(payload.recipe, input);
-      const index = (this.state.dishes || []).findIndex((item) =>
-        dish.sourceUrl ? item.sourceUrl === dish.sourceUrl : String(item.name || "") === dish.name
-      );
-      if (index >= 0) {
-        this.state.dishes[index] = { ...this.state.dishes[index], ...dish, id: this.state.dishes[index].id, archived: false };
-        showToast("已更新菜单", "success");
-      } else {
-        this.state.dishes = [dish, ...(this.state.dishes || [])];
-        showToast("已添加新菜", "success");
+      if (/^https?:\/\//i.test(input)) {
+        const payload = await requestApi("/api/import-recipe", { url: input, includeImages: false, includeStepImages: false });
+        this.addDishToMenu(dishFromRecipe(payload.recipe, input));
+        return;
       }
-      this.setData({ recipeInput: "" });
-      this.persistState();
+      const payload = await requestApi("/api/search-recipe", { query: input, includeImages: false, includeStepImages: false });
+      if (!Array.isArray(payload.versions) || !payload.versions.length) {
+        throw new Error("找菜服务没有返回可选的做法，请稍后再试");
+      }
+      this.recipeVersionSeenUrls = [];
+      this.showRecipeVersions(input, payload.versions);
     } catch (error) {
       showToast(error.message || "导入失败");
     } finally {
       this.setData({ recipeLoading: false });
     }
+  },
+
+  showRecipeVersions(query, versions) {
+    this.pendingRecipeDishes = versions.map((recipe) => dishFromRecipe(recipe, query));
+    this.recipeVersionSeenUrls = [
+      ...(this.recipeVersionSeenUrls || []),
+      ...this.pendingRecipeDishes.map((dish) => dish.sourceUrl).filter(Boolean)
+    ];
+    this.setData({
+      recipeVersionOpen: true,
+      recipeVersionQuery: query,
+      recipeVersionIndex: 0,
+      recipeVersionChoices: this.pendingRecipeDishes.map(recipeVersionView)
+    });
+  },
+
+  /** 换一批: asks for versions of the same dish other than every one already shown in this sheet. */
+  async refreshRecipeVersions() {
+    if (this.data.recipeVersionRefreshing) return;
+    const query = this.data.recipeVersionQuery;
+    this.setData({ recipeVersionRefreshing: true });
+    try {
+      const payload = await requestApi("/api/search-recipe", {
+        query,
+        excludeUrls: this.recipeVersionSeenUrls || [],
+        includeImages: false,
+        includeStepImages: false
+      });
+      if (!Array.isArray(payload.versions) || !payload.versions.length) {
+        throw new Error("找菜服务没有返回可选的做法，请稍后再试");
+      }
+      if (!this.data.recipeVersionOpen || this.data.recipeVersionQuery !== query) return;
+      this.showRecipeVersions(query, payload.versions);
+    } catch (error) {
+      showToast(error.message || "没换到新的做法");
+    } finally {
+      this.setData({ recipeVersionRefreshing: false });
+    }
+  },
+
+  chooseRecipeVersion(event) {
+    this.setData({ recipeVersionIndex: Number(event.currentTarget.dataset.index) });
+  },
+
+  confirmRecipeVersion() {
+    const dish = (this.pendingRecipeDishes || [])[this.data.recipeVersionIndex];
+    if (!dish) throw new Error(`没有第 ${this.data.recipeVersionIndex + 1} 种做法可加`);
+    this.closeRecipeVersions();
+    this.addDishToMenu(dish);
+  },
+
+  closeRecipeVersions() {
+    this.pendingRecipeDishes = [];
+    this.recipeVersionSeenUrls = [];
+    this.setData({ recipeVersionOpen: false, recipeVersionChoices: [], recipeVersionIndex: 0 });
+  },
+
+  addDishToMenu(dish) {
+    const index = (this.state.dishes || []).findIndex((item) =>
+      dish.sourceUrl ? item.sourceUrl === dish.sourceUrl : String(item.name || "") === dish.name
+    );
+    if (index >= 0) {
+      // A dish deleted earlier comes back; to the person adding it, it is new.
+      showToast(this.state.dishes[index].archived ? "已加进菜单" : "已更新菜单", "success");
+      this.state.dishes[index] = { ...this.state.dishes[index], ...dish, id: this.state.dishes[index].id, archived: false };
+    } else {
+      this.state.dishes = [dish, ...(this.state.dishes || [])];
+      showToast("已加进菜单", "success");
+    }
+    this.setData({ recipeInput: "" });
+    this.persistState();
   },
 
   async copyRecipeSource(event) {
@@ -1427,8 +1603,13 @@ Page({
     found.wish.error = "";
     found.wish.searchStartedAt = "";
     markPlanDraft(found.plan);
-    this.persistState();
-    showToast(`好，${found.wish.name}这次先不做`);
+    if (this.data.role === "wife") {
+      this.persistState();
+    } else {
+      this.persistState({ remote: false });
+      this.sendCookReply(found.dateKey, { event: "wish-declined", wishName: found.wish.name, meal: found.wish.meal });
+    }
+    showToast(`好，${found.wish.name}${sideCopyFor(this.data.role).wishDecline}`);
   },
 
   acceptWish(event) {
@@ -1445,9 +1626,14 @@ Page({
     if (existing && !existing.meals.includes(found.wish.meal)) existing.meals.push(found.wish.meal);
     if (!existing) this.state.dishes = [dish, ...(this.state.dishes || [])];
     if (!found.plan[found.wish.meal].includes(dishId)) found.plan[found.wish.meal].push(dishId);
+    // The wish becomes its dish in the same meal, so a submitted order stays submitted and its shopping list stays.
     found.plan.wishes = found.plan.wishes.filter((wish) => wish.id !== found.wish.id);
-    markPlanDraft(found.plan);
-    this.persistState();
+    if (this.data.role === "wife") {
+      this.persistState();
+    } else {
+      this.persistState({ remote: false });
+      this.sendCookReply(found.dateKey, { event: "wish-accepted", wishName: found.wish.name, meal: found.wish.meal });
+    }
     showToast(`已加进菜单：${dish.name}`, "success");
   },
 
@@ -1458,30 +1644,42 @@ Page({
     applyPreferredMealSkips(plan, preferredMeals);
     const pending = actionableUnresolvedMeals(plan, this.data.dateKey, new Date(), preferredMeals);
     if (pending.length) return showToast(`还有 ${pending.map((meal) => mealLabels[meal]).join("、")} 未决定`);
+    if (this.data.role === "wife") this.subscribeReplyNotify();
     plan.submitted = true;
     plan.submittedAt = new Date().toISOString();
     plan.notificationUnread = true;
+    // He knows his own order, so it counts as received; only her submit waits for his 收到.
+    plan.cookConfirmedAt = this.data.role === "wife" ? null : plan.submittedAt;
     this.persistState({ remote: false });
     this.notifyKitchen(this.data.dateKey);
   },
 
   async notifyKitchen(dateKey) {
+    const copy = sideCopyFor(this.data.role);
     this.notifyResults = this.notifyResults || {};
-    this.notifyResults[dateKey] = "正在告诉他…";
+    this.notifyResults[dateKey] = copy.notifySending;
     this.refreshView();
     try {
       clearTimeout(this.remoteSaveTimer);
       await this.saveRemoteState();
-      const result = await requestApi("/api/order-notify", {
-        action: "notify",
-        householdId: this.data.householdId,
-        dateKey
-      });
-      this.notifyResults[dateKey] = !result.enabled
-        ? "菜单已经同步到厨房"
-        : result.sent
-          ? "已经提醒他啦"
-          : "他还没开下单提醒，喊他一声吧";
+      // The order push is worded for the cook and opens his kitchen. Sent from his phone it would reach her
+      // instead and spend the credit she gave for his reply, so his own submit only saves.
+      if (this.data.role === "wife") {
+        const result = await requestApi("/api/order-notify", {
+          action: "notify",
+          householdId: this.data.householdId,
+          dateKey
+        });
+        this.notifyResults[dateKey] = !result.enabled
+          ? copy.notifyDisabled
+          : result.sent
+            ? copy.notifySent
+            : result.waiting
+              ? copy.notifyOff
+              : copy.notifyAlone;
+      } else {
+        this.notifyResults[dateKey] = copy.notifySent;
+      }
     } catch (error) {
       this.notifyResults[dateKey] = `提醒没发出去：${error.message || "网络不太好"}`;
     }
@@ -1506,7 +1704,7 @@ Page({
     const sourceUrl = found.wish.recipe?.sourceUrl || "";
     const actions = [
       { label: "换一个做法", run: () => this.retryWishSearch({ currentTarget: { dataset: { id: wishId } } }) },
-      { label: "这次不做", run: () => this.declineWish({ currentTarget: { dataset: { id: wishId } } }) },
+      { label: sideCopyFor(this.data.role).wishDecline, run: () => this.declineWish({ currentTarget: { dataset: { id: wishId } } }) },
       ...(sourceUrl
         ? [{ label: "复制下厨房链接", run: () => this.copyRecipeSource({ currentTarget: { dataset: { url: sourceUrl } } }) }]
         : [])
@@ -1543,20 +1741,21 @@ Page({
   },
 
   async uploadMealPhoto() {
-    const plan = ensurePlan(this.state, this.data.dateKey);
-    if (!canUploadMealPhotos(this.state, plan, this.data.dateKey)) {
-      if (!isEditableDate(this.data.dateKey)) showToast("历史日期不能再上传照片");
+    const dateKey = this.data.dateKey;
+    const plan = ensurePlan(this.state, dateKey);
+    if (!canUploadMealPhotos(this.state, plan, dateKey)) {
+      if (!isEditableDate(dateKey)) showToast("历史日期不能再上传照片");
       else showToast("当前照片还在处理中");
       return;
     }
-    const previousPhotos = [...(plan.afterPhotos || [])];
+    const hasPreviousPhoto = Boolean((plan.afterPhotos || []).length);
     try {
       await requirePrivacyAuthorization();
     } catch (error) {
       showToast(error.message);
       return;
     }
-    const confirmed = previousPhotos.length
+    const confirmed = hasPreviousPhoto
       ? await this.confirmPhotoReplacement()
       : await this.confirmAiPhotoProcessing("继续上传");
     if (!confirmed) return;
@@ -1571,10 +1770,14 @@ Page({
           showToast("没有读取到所选照片，请重新选择");
           return;
         }
+        // The system picker hides the page and onShow rebuilds state.plans, so read the plan again here:
+        // the one captured before the picker is detached, and a photo written to it is lost without a request.
+        const currentPlan = ensurePlan(this.state, dateKey);
+        const previousPhotos = [...(currentPlan.afterPhotos || [])];
         const photoId = `photo-${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const photo = {
           id: photoId,
-          dateKey: this.data.dateKey,
+          dateKey,
           image: "",
           localImagePath: filePath,
           imageOmitted: true,
@@ -1586,7 +1789,7 @@ Page({
           shareStored: false
         };
         previousPhotos.forEach((item) => this.discardPhotoAssets(item));
-        plan.afterPhotos = [photo];
+        currentPlan.afterPhotos = [photo];
         this.refreshView();
         showToast("照片已选择，正在识别");
         this.persistState();
@@ -1740,7 +1943,11 @@ Page({
     const dateKey = currentPhoto?.dateKey || this.data.dateKey;
     const plan = ensurePlan(this.state, dateKey);
     const photo = (plan.afterPhotos || []).find((item) => item.id === photoId);
-    if (!photo) return;
+    if (!photo) {
+      console.warn("餐桌照片记录不在当前状态里，没有发起识别", { photoId, dateKey });
+      showToast("没有找到这张照片，请重新上传");
+      return;
+    }
     const image = options.filePath
       ? ""
       : (this.photoImages && this.photoImages[photoId]) ||
@@ -1792,7 +1999,8 @@ Page({
         analysisError: error.message || "热量估算失败",
         shareStatus: "idle"
       }, dateKey);
-      showToast(error.message || "热量估算失败");
+      console.warn("餐桌照片热量估算失败", { photoId, dateKey, message: error.message });
+      showToast(readablePhotoError(error.message || "热量估算失败"));
     }
   },
 
@@ -1925,7 +2133,8 @@ Page({
         shareError: stillRunning ? "分享图仍在云端生成，重新打开后会继续获取" : error.message || "分享图生成失败",
         shareStartedAt: stillRunning ? null : photo.shareStartedAt || null
       }, dateKey);
-      if (!options.quiet) showToast(error.message || "分享图生成失败");
+      console.warn("分享图生成失败", { photoId, dateKey, message: error.message });
+      if (!options.quiet) showToast(readablePhotoError(error.message || "分享图生成失败"));
     } finally {
       this.resumingShareTasks?.delete(taskKey);
     }
@@ -2062,6 +2271,7 @@ function markPlanDraft(plan) {
   plan.submitted = false;
   plan.submittedAt = null;
   plan.notificationUnread = false;
+  plan.cookConfirmedAt = null;
 }
 
 function buildDateMeta(dateKey, plan, pending) {
@@ -2199,6 +2409,24 @@ function dishFromRecipe(recipe, fallbackName) {
     steps: Array.isArray(recipe && recipe.steps) ? recipe.steps.map(cleanStepDisplayText).filter(Boolean).slice(0, MAX_RECIPE_STEPS) : [],
     stepDetails: Array.isArray(recipe && recipe.stepDetails) ? recipe.stepDetails.map(normalizeStepItem).filter((step) => step.text || step.image || step.imageUrl).slice(0, MAX_RECIPE_STEPS) : [],
     note: String((recipe && recipe.note) || "从下厨房导入。").trim().slice(0, 80)
+  };
+}
+
+/** One version in the picker: a summary line, and the full ingredient list and steps to read before choosing. */
+function recipeVersionView(dish, index) {
+  const ingredients = (dish.ingredients || []).filter((item) => item.name);
+  const steps = dishStepItems(dish).filter((step) => step.text);
+  const facts = [
+    ingredients.length ? `${ingredients.length} 样食材` : "",
+    steps.length ? `${steps.length} 步` : "",
+    `约 ${dish.time} 分钟`
+  ].filter(Boolean);
+  return {
+    index,
+    name: dish.name,
+    meta: facts.join(" · "),
+    ingredients: ingredients.map((item) => formatIngredient(item)),
+    steps: steps.map((step, stepIndex) => ({ index: stepIndex + 1, text: cleanStepDisplayText(step.text) }))
   };
 }
 
@@ -2360,6 +2588,10 @@ function normalizeLegacyHouseholdCode(value) {
 function normalizeTab(value) {
   const tab = String(value || "").trim();
   return ["wife", "husband", "menu"].includes(tab) ? tab : "";
+}
+
+function sideCopyFor(role) {
+  return sideCopy[role === "wife" ? "wife" : "husband"];
 }
 
 function savedRoles() {

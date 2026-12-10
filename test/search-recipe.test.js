@@ -151,3 +151,15 @@ test("re-finding skips recipes already seen but keeps other versions of the same
   assert.equal(_internals.isSeenRecipeName("香到骨头里的蒜香排骨", ["蒜香排骨"]), false);
   assert.equal(_internals.isSeenRecipeName("蒜香排骨（空气炸锅版）", ["蒜香排骨"]), false);
 });
+
+test("换一批 compares shown recipe pages by recipe id, whatever host or query the link carried", () => {
+  assert.deepEqual(
+    _internals.normalizeExcludedRecipeUrls([
+      "https://www.xiachufang.com/recipe/106729803/",
+      "https://m.xiachufang.com/recipe/106729803/?page_scene=6",
+      "https://www.xiachufang.com/recipe/103298095/",
+      "javascript:alert(1)"
+    ]),
+    ["https://www.xiachufang.com/recipe/106729803/", "https://www.xiachufang.com/recipe/103298095/"]
+  );
+});
