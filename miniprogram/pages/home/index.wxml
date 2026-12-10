@@ -1,0 +1,748 @@
+<view class="page accent-{{accent}}">
+  <view class="topbar panel {{householdId ? 'family-hero' : ''}} {{householdId && householdCover ? 'has-cover' : ''}}">
+    <image wx:if="{{householdId && householdCover}}" class="family-cover" src="{{householdCover}}" mode="aspectFill"></image>
+    <view wx:if="{{householdId && householdCover}}" class="family-cover-shade"></view>
+    <view class="brand">
+      <view class="brand-copy">
+        <view class="title">{{navTitle}}</view>
+        <view wx:if="{{navSubtitle}}" class="subtitle">{{navSubtitle}}</view>
+      </view>
+      <button wx:if="{{householdId}}" class="topbar-settings" aria-label="我们家设置" bindtap="openMealSettings">
+        <image class="icon" src="/assets/icons/home.svg"></image>
+      </button>
+    </view>
+  </view>
+
+  <view wx:if="{{authLoading}}" class="gate">
+    <view class="gate-title">稍等，正在认人…</view>
+    <view class="gate-copy">用你的微信确认是哪一家。</view>
+  </view>
+
+  <view wx:elif="{{!householdId}}" class="gate">
+    <view class="gate-title">进哪个家？</view>
+    <view wx:if="{{households.length}}" class="household-list">
+      <view
+        wx:for="{{households}}"
+        wx:key="id"
+        class="household-option"
+      >
+        <button
+          class="household-enter"
+          data-id="{{item.id}}"
+          disabled="{{syncing}}"
+          bindtap="selectHousehold"
+        >
+          <text class="household-name">{{item.name}}</text>
+          <text class="household-role">{{item.role === 'owner' ? '我建的' : '被邀请的'}}</text>
+        </button>
+        <button
+          wx:if="{{item.role === 'owner'}}"
+          class="household-delete"
+          data-id="{{item.id}}"
+          loading="{{deletingHouseholdId === item.id}}"
+          disabled="{{syncing}}"
+          catchtap="deleteHousehold"
+        >删除</button>
+      </view>
+    </view>
+    <view class="gate-copy create-household-copy">或者新建一个</view>
+    <input
+      class="gate-input"
+      value="{{newHouseholdName}}"
+      placeholder="给家起个名，比如：嘉嘉的小厨房"
+      placeholder-class="input-placeholder"
+      bindinput="onHouseholdNameInput"
+    />
+    <button class="button primary" loading="{{syncing}}" bindtap="createHousehold">建好了，进去</button>
+    <view class="gate-copy invite-hint">另一半发来的邀请卡片，点开就能直接进家门。</view>
+    <button class="privacy-contract-link" bindtap="openPrivacyContract">隐私保护指引</button>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{!showMenu}}" class="date-card">
+      <view class="date-copy">
+        <view class="date-title">{{dateTitle}}</view>
+        <view class="subtitle">{{dateMeta}}</view>
+      </view>
+      <view class="date-actions">
+        <button class="date-btn" aria-label="前一天" data-days="-1" bindtap="shiftDate">‹</button>
+        <button class="date-btn today" bindtap="goToday">今天</button>
+        <button class="date-btn" aria-label="后一天" data-days="1" bindtap="shiftDate">›</button>
+        <button class="calendar-trigger" aria-label="打开日历" bindtap="openCalendar">
+          <image class="icon" src="/assets/icons/calendar.svg"></image>
+        </button>
+      </view>
+    </view>
+
+    <block wx:if="{{showWife}}">
+      <view wx:if="{{copy.orderNote && !showOrderConfirmation}}" class="side-note">{{copy.orderNote}}</view>
+      <view wx:if="{{showOrderConfirmation}}" class="order-confirmation">
+        <view class="confirmation-title">定好啦</view>
+        <view class="subtitle">{{dateTitle}} · {{submittedTimeText}}</view>
+        <view class="confirmation-meals">
+          <view wx:for="{{wifeMeals}}" wx:key="meal" class="confirmation-meal">
+            <view class="confirmation-meal-label">
+              <image class="icon small" src="/assets/icons/{{item.icon}}-soft.svg"></image>
+              <text>{{item.label}}</text>
+            </view>
+            <text wx:if="{{item.skipped}}" class="muted">不吃</text>
+            <text wx:elif="{{item.elapsed}}" class="muted">过了</text>
+            <text wx:elif="{{item.empty}}" class="muted">没安排</text>
+            <view wx:else class="confirmation-dishes">
+              <text wx:for="{{item.items}}" wx:key="id" wx:for-item="dish">{{dish.name}}</text>
+              <view wx:for="{{item.wishes}}" wx:key="id" wx:for-item="wish" class="wish-name">
+                <image class="icon tiny" src="/assets/icons/sparkle-yolk.svg"></image>
+                <text>{{wish.recipeName}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{cookConfirmedText}}" class="notify-result">{{cookConfirmedText}}</view>
+        <view wx:elif="{{notifyText}}" class="notify-result">{{notifyText}}</view>
+        <button class="button primary confirmation-primary" bindtap="goKitchenAfterOrder">去厨房看看</button>
+        <button class="text-link" bindtap="editSubmittedOrder">还想改改</button>
+      </view>
+
+      <block wx:else>
+        <view class="meal-tabs">
+          <button
+            wx:for="{{mealTabs}}"
+            wx:key="key"
+            class="meal-tab {{item.active ? 'active' : ''}} {{item.skipped ? 'skipped' : ''}} {{item.elapsed ? 'elapsed' : ''}}"
+            data-meal="{{item.key}}"
+            bindtap="selectMeal"
+          >
+            <image class="icon small" src="/assets/icons/{{item.icon}}{{item.active ? '-' + accent : '-soft'}}.svg"></image>
+            <text class="meal-tab-label">{{item.label}}</text>
+            <text wx:if="{{item.skipped}}" class="meal-tab-note">不吃</text>
+            <text wx:elif="{{item.elapsed}}" class="meal-tab-note">过了</text>
+            <text wx:elif="{{item.reopened}}" class="meal-tab-note">补上</text>
+            <text wx:elif="{{item.count}}" class="meal-tab-count">{{item.count}}</text>
+            <view wx:else class="meal-tab-todo" aria-label="待定"></view>
+          </button>
+        </view>
+
+        <view class="pick-panel">
+          <view wx:if="{{activeMealItems.length}}" class="active-picks">
+            <view wx:for="{{activeMealItems}}" wx:key="id" class="active-pick" data-id="{{item.id}}" data-wish="{{item.isWish}}" bindtap="openPickDetail">
+              <image wx:if="{{item.imageSrc}}" class="pick-thumb" src="{{item.imageSrc}}" mode="aspectFill"></image>
+              <view wx:else class="pick-thumb wish-thumb">
+                <image class="icon" src="/assets/icons/sparkle-yolk.svg"></image>
+              </view>
+              <view class="pick-copy">
+                <view class="order-name">{{item.name}}</view>
+                <view wx:if="{{item.isWish}}" class="meta-row">
+                  <view wx:if="{{item.wishTag}}" class="wish-tag">
+                    <image class="icon tiny" src="/assets/icons/sparkle-yolk.svg"></image>
+                    <text>{{item.wishTag}}</text>
+                  </view>
+                  <text class="meta-ellipsis">{{item.meta}}</text>
+                </view>
+                <view wx:else class="meta-row">
+                  <view class="meta-item"><image class="icon tiny" src="/assets/icons/clock-soft.svg"></image><text>{{item.minutes}} 分钟</text></view>
+                  <view wx:if="{{item.ingredientCount}}" class="meta-item"><image class="icon tiny" src="/assets/icons/basket-soft.svg"></image><text>{{item.ingredientCount}} 样</text></view>
+                </view>
+                <view wx:if="{{item.isWish && !item.searching}}" class="wish-pick-actions">
+                  <button class="button ghost compact" data-id="{{item.id}}" catchtap="retryWishSearch">
+                    <image class="icon small" src="/assets/icons/refresh-{{accent}}.svg"></image>
+                    <text>{{item.hasRecipe ? '换个做法' : '重新找'}}</text>
+                  </button>
+                  <button wx:if="{{item.hasRecipe}}" class="button primary compact" data-id="{{item.id}}" catchtap="acceptWish">
+                    <image class="icon small" src="/assets/icons/plus-white.svg"></image>
+                    <text>加进菜单</text>
+                  </button>
+                </view>
+              </view>
+              <view wx:if="{{item.canRemove}}" class="remove-btn dish-remove-btn" aria-label="去掉{{item.name}}" data-id="{{item.id}}" data-meal="{{item.meal}}" catchtap="removeDish">
+                <image class="icon small" src="/assets/icons/close-soft.svg"></image>
+              </view>
+            </view>
+          </view>
+
+          <view wx:if="{{activeMealSkipped}}" class="note-line">{{activeMealLabel}}说好不吃了，也不用买菜。</view>
+          <view wx:elif="{{activeMealElapsed}}" class="note-line">{{activeMealLabel}}的点已经过了。吃过了想记一笔，就点「补上」。</view>
+          <view wx:elif="{{activeMealReopened}}" class="note-line">在补{{activeMealLabel}}，选好记得一起确认。</view>
+          <view wx:elif="{{!activeMealItems.length}}" class="pick-empty">{{activeMealLabel}}想吃点啥？</view>
+
+          <view class="pick-actions">
+            <button wx:if="{{activeMealElapsed}}" class="button tonal" bindtap="reopenElapsedMeal">补上{{activeMealLabel}}</button>
+            <block wx:elif="{{!activeMealSkipped}}">
+              <button class="button tonal" bindtap="openMenuSheet">
+                <image class="icon small" src="/assets/icons/plus-{{accent}}.svg"></image>
+                <text>从菜单里挑</text>
+              </button>
+              <button class="button" bindtap="randomDish">
+                <image class="icon small" src="/assets/icons/dice.svg"></image>
+                <text>随便来一道</text>
+              </button>
+            </block>
+          </view>
+          <view class="pick-secondary">
+            <button wx:if="{{activeMealReopened}}" class="text-link" bindtap="keepMealElapsed">算了，不补了</button>
+            <button wx:elif="{{!activeMealElapsed}}" class="text-link" bindtap="toggleSkip">
+              {{activeMealSkipped ? '还是要吃' : '这顿不吃了'}}
+            </button>
+          </view>
+        </view>
+
+        <view wx:if="{{!activeMealSkipped && !activeMealElapsed}}" class="wish-box">
+          <view class="section-title">
+            <image class="icon small" src="/assets/icons/sparkle-yolk.svg"></image>
+            <text>菜单里没有？</text>
+          </view>
+          <view class="wish-row">
+            <input class="wish-input" value="{{wishName}}" placeholder="想吃啥，去下厨房帮你找" placeholder-class="input-placeholder" confirm-type="done" bindinput="onWishNameInput" bindconfirm="addWish" />
+            <button class="button wish wish-btn" bindtap="addWish">许个愿</button>
+          </view>
+        </view>
+
+        <view class="order-panel">
+          <view class="section-title">点好的菜</view>
+          <view class="meal-summary">
+            <view
+              wx:for="{{wifeMeals}}"
+              wx:key="meal"
+              class="meal-summary-row {{item.meal === meal ? 'current' : ''}}"
+              data-meal="{{item.meal}}"
+              bindtap="jumpToMeal"
+            >
+              <image class="icon small" src="/assets/icons/{{item.icon}}{{item.meal === meal ? '-' + accent : '-soft'}}.svg"></image>
+              <text class="meal-summary-name">{{item.label}}</text>
+              <view wx:if="{{item.skipped}}" class="summary-state">不吃</view>
+              <view wx:elif="{{item.elapsed}}" class="summary-state">过了</view>
+              <view wx:elif="{{item.empty}}" class="summary-state todo">待定</view>
+              <view wx:else class="summary-thumbs">
+                <block wx:for="{{item.thumbs}}" wx:key="id" wx:for-item="thumb">
+                  <image wx:if="{{thumb.imageSrc}}" class="summary-thumb" src="{{thumb.imageSrc}}" mode="aspectFill"></image>
+                  <view wx:else class="summary-thumb wish-thumb"><image class="icon tiny" src="/assets/icons/sparkle-yolk.svg"></image></view>
+                </block>
+                <text wx:if="{{item.moreCount}}" class="summary-more">+{{item.moreCount}}</text>
+              </view>
+              <text wx:if="{{item.count}}" class="summary-count">{{item.count}} 道</text>
+            </view>
+          </view>
+          <button class="button primary submit-btn" disabled="{{!canSubmit}}" bindtap="submitOrder">
+            {{canSubmit ? '就这么定了' : !editable ? '过去的日子改不了' : pendingText + '还没想好'}}
+          </button>
+        </view>
+      </block>
+    </block>
+
+    <block wx:elif="{{showHusband}}">
+      <view wx:if="{{notifyTemplateId && !isOrderer}}" class="notify-card">
+        <image class="icon" src="/assets/icons/bell.svg"></image>
+        <view class="notify-copy">
+          <view class="order-name">{{notifyCredits ? '她下单会提醒你' : '她下单时提醒我'}}</view>
+          <view class="subtitle">{{notifyCredits ? '还能提醒 ' + notifyCredits + ' 次' : '点一次提醒一次，可以多攒几次'}}</view>
+        </view>
+        <button class="button ghost compact" bindtap="subscribeOrderNotify">{{notifyCredits ? '再攒一次' : '开提醒'}}</button>
+      </view>
+
+      <view class="cook-panel">
+        <view class="panel-head">
+          <view>
+            <view class="section-title">
+              <image class="icon small" src="/assets/icons/pot.svg"></image>
+              <text>{{copy.kitchenTitle}}</text>
+            </view>
+            <view class="subtitle">{{kitchenStatus}}</view>
+          </view>
+          <view class="panel-actions">
+            <button class="text-link" bindtap="editMenuFromKitchen">{{copy.kitchenAction}}</button>
+          </view>
+        </view>
+        <view wx:if="{{!canViewMenu}}" class="note-line">{{copy.kitchenEmpty}}</view>
+        <block wx:else>
+          <button wx:if="{{showCookConfirm}}" class="button primary cook-confirm" bindtap="confirmMenuReceived">收到，开始准备</button>
+          <view wx:elif="{{cookConfirmedText && !isOrderer}}" class="side-note">{{cookConfirmedText}}</view>
+          <view wx:for="{{husbandMeals}}" wx:key="meal" class="cook-meal {{item.skipped || item.elapsed || item.empty ? 'off' : ''}}">
+            <view class="meal-summary-head">
+              <image class="icon small" src="/assets/icons/{{item.icon}}-soft.svg"></image>
+              <text class="meal-summary-label">{{item.label}}</text>
+              <text wx:if="{{item.skipped || item.elapsed || item.empty}}" class="muted">{{item.skipped ? copy.skippedNote : item.elapsed ? '过了' : '没安排'}}</text>
+              <text wx:else class="count-badge">{{item.totalCount}}</text>
+            </view>
+            <view wx:if="{{!item.skipped && !item.elapsed && !item.empty}}">
+              <view class="cook-card-grid">
+                <button wx:for="{{item.items}}" wx:key="id" class="cook-card visual-card" data-id="{{item.id}}" bindtap="openDishDetail">
+                  <image class="cook-cover" src="{{item.imageSrc}}" mode="aspectFill"></image>
+                  <view class="cook-caption">
+                    <view class="cook-title">{{item.name}}</view>
+                    <view class="meta-row">
+                      <view class="meta-item"><image class="icon tiny" src="/assets/icons/clock-soft.svg"></image><text>{{item.minutes}} 分钟</text></view>
+                      <view wx:if="{{item.ingredientCount}}" class="meta-item"><image class="icon tiny" src="/assets/icons/basket-soft.svg"></image><text>{{item.ingredientCount}} 样</text></view>
+                    </view>
+                  </view>
+                </button>
+              </view>
+              <view wx:for="{{item.wishes}}" wx:key="id" class="cook-card wish">
+                <view class="wish-title-row">
+                  <view class="wish-tag">
+                    <image class="icon tiny" src="/assets/icons/sparkle-yolk.svg"></image>
+                    <text>{{copy.wishPrefix}}「{{item.name}}」</text>
+                  </view>
+                  <text class="wish-status">{{item.statusText}}</text>
+                </view>
+                <view wx:if="{{item.hasRecipe}}" class="cook-title wish-card-title">{{item.recipeName}}</view>
+                <view wx:if="{{item.searching}}" class="share-progress-track"><view class="share-progress-bar"></view></view>
+                <block wx:elif="{{item.hasRecipe}}">
+                  <image wx:if="{{item.imageSrc}}" class="wish-cover" src="{{item.imageSrc}}" mode="aspectFill" data-id="{{item.id}}" bindtap="openWishDetail"></image>
+                  <view wx:if="{{item.ratingText || item.cookedText}}" class="meta-row wish-proof">
+                    <text wx:if="{{item.ratingText}}">{{item.ratingText}}</text>
+                    <view wx:if="{{item.cookedText}}" class="meta-item"><image class="icon tiny" src="/assets/icons/users.svg"></image><text>{{item.cookedText}}</text></view>
+                  </view>
+                  <view wx:if="{{item.ingredientText}}" class="mini-section">
+                    <text class="mini-label">要准备</text>
+                    <text>{{item.ingredientText}}</text>
+                  </view>
+                  <view wx:if="{{item.stepPreview.length}}" class="mini-section">
+                    <text class="mini-label">{{item.guideLabel}}</text>
+                    <view class="wish-step-preview">
+                      <view wx:for="{{item.stepPreview}}" wx:key="index" wx:for-item="step" class="wish-step-row">
+                        <text class="wish-step-index">{{step.index}}</text>
+                        <text class="wish-step-text">{{step.text}}</text>
+                      </view>
+                    </view>
+                  </view>
+                </block>
+                <view wx:else class="note-line">{{item.error}}</view>
+                <view class="wish-actions">
+                  <button wx:if="{{item.hasRecipe && !isOrderer}}" class="button primary compact" data-id="{{item.id}}" bindtap="acceptWish">
+                    <image class="icon small" src="/assets/icons/check-white.svg"></image>
+                    <text>接了，加进菜单</text>
+                  </button>
+                  <button wx:if="{{item.recipeReady}}" class="text-link" data-id="{{item.id}}" bindtap="openWishDetail">看完整做法</button>
+                  <button class="text-link more" disabled="{{item.searching}}" data-id="{{item.id}}" bindtap="wishMoreActions">更多</button>
+                </view>
+              </view>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view class="shopping-panel">
+        <view class="panel-head">
+          <view>
+            <view class="section-title">
+              <image class="icon small" src="/assets/icons/basket.svg"></image>
+              <text>{{copy.shoppingTitle}}</text>
+              <text wx:if="{{shoppingLeft}}" class="count-badge">{{shoppingLeft}}</text>
+            </view>
+            <view wx:if="{{shoppingGroups.length && !shoppingLeft}}" class="subtitle">都买齐了</view>
+          </view>
+          <button wx:if="{{shoppingLeft}}" class="text-link" bindtap="copyShoppingList">复制没买的</button>
+        </view>
+        <view wx:if="{{!shoppingGroups.length}}" class="note-line">{{shoppingEmptyText}}</view>
+        <view wx:for="{{shoppingGroups}}" wx:key="group" class="shopping-group">
+          <view class="shopping-group-title">{{item.group}}</view>
+          <view
+            wx:for="{{item.items}}"
+            wx:key="key"
+            class="shopping-item {{item.checked ? 'checked' : ''}}"
+            data-key="{{item.key}}"
+            aria-role="checkbox"
+            aria-checked="{{item.checked}}"
+            bindtap="toggleShoppingItem"
+          >
+            <view class="shopping-box">
+              <image wx:if="{{item.checked}}" class="icon small" src="/assets/icons/check-white.svg"></image>
+            </view>
+            <view class="shopping-copy">
+              <view class="order-name">{{item.name}}</view>
+              <view class="subtitle">{{item.sourcesText}}</view>
+            </view>
+            <view class="amount">{{item.amountText}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:elif="{{showMenu}}">
+      <view class="menu-manager">
+        <view class="section-title">
+          <image class="icon small" src="/assets/icons/plus.svg"></image>
+          <text>加一道新菜</text>
+        </view>
+        <view class="recipe-row">
+          <input class="recipe-input" value="{{recipeInput}}" placeholder="菜名或下厨房链接" placeholder-class="input-placeholder" confirm-type="done" bindinput="onRecipeInput" bindconfirm="importRecipe" />
+          <button class="button primary recipe-btn" loading="{{recipeLoading}}" bindtap="importRecipe">加进来</button>
+        </view>
+      </view>
+
+      <view class="menu-library">
+        <view class="panel-head">
+          <view>
+            <view class="section-title">
+              <image class="icon small" src="/assets/icons/book.svg"></image>
+              <text>会做的菜</text>
+              <text class="count-badge">{{managedDishes.length}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{!managedDishes.length}}" class="note-line">一道都还没有，先从上面加一道。</view>
+        <view wx:for="{{managedDishes}}" wx:key="id" class="managed-dish" data-id="{{item.id}}" bindtap="openDishDetail">
+          <image class="managed-thumb" src="{{item.imageSrc}}" mode="aspectFill"></image>
+          <view class="managed-copy">
+            <view class="order-name">{{item.name}}</view>
+            <view class="meta-row">
+              <view class="meta-item"><image class="icon tiny" src="/assets/icons/clock-soft.svg"></image><text>{{item.minutes}} 分钟</text></view>
+              <text>{{item.category}}</text>
+              <text wx:if="{{item.mealText}}" class="meal-chars">{{item.mealText}}</text>
+            </view>
+            <view class="managed-ingredients">{{item.ingredientText}}</view>
+          </view>
+          <view class="delete-menu-btn" aria-label="删除{{item.name}}" data-id="{{item.id}}" catchtap="removeManagedDish">
+            <image class="icon small" src="/assets/icons/close-soft.svg"></image>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <view class="photo-panel" wx:if="{{showPhotoPanel}}">
+      <view class="panel-head">
+        <view>
+          <view class="section-title">
+            <image class="icon small" src="/assets/icons/camera.svg"></image>
+            <text>做好饭拍一张</text>
+          </view>
+          <view class="subtitle">{{photoPanelSubtitle}}</view>
+        </view>
+      </view>
+      <button wx:if="{{showUploadButton}}" class="upload-card" disabled="{{!canUploadPhotos}}" bindtap="uploadMealPhoto">
+        <view class="upload-icon"><image class="icon" src="/assets/icons/camera-{{accent}}.svg"></image></view>
+        <view class="upload-copy">
+          <text class="upload-title">{{uploadPhotoText}}</text>
+          <text class="subtitle">{{uploadPhotoHint}}</text>
+        </view>
+      </button>
+      <view wx:for="{{photos}}" wx:key="id" class="photo-card">
+        <view wx:if="{{item.displayImage}}" class="meal-photo-frame">
+          <image class="meal-photo-image {{item.isSharePreview ? 'contain' : ''}}" src="{{item.displayImage}}" mode="widthFix"></image>
+        </view>
+        <view wx:else class="meal-photo photo-placeholder">{{item.missingPhotoText}}</view>
+        <view class="photo-meta">
+          <view>
+            <view class="order-name">{{item.targetLabel}}</view>
+            <view class="subtitle">{{item.timeText}}</view>
+          </view>
+          <button wx:if="{{canUploadPhotos}}" class="remove-btn" aria-label="删除照片" data-id="{{item.id}}" bindtap="removePhoto">
+            <image class="icon small" src="/assets/icons/close-soft.svg"></image>
+          </button>
+        </view>
+        <view wx:if="{{item.statusText}}" class="loading-line">
+          <view class="share-progress-title">{{item.statusText}}</view>
+          <view wx:if="{{item.shareEtaText}}" class="share-progress-meta">{{item.shareEtaText}}</view>
+          <view wx:if="{{item.shareEtaText}}" class="share-progress-track"><view class="share-progress-bar"></view></view>
+        </view>
+        <view wx:if="{{item.failureText}}" class="photo-failure">{{item.failureText}}</view>
+        <view wx:if="{{item.analysis}}" class="calorie-box">
+          <view>
+            <text class="calorie-number">{{item.totalCalories}}</text>
+            <text class="calorie-unit">kcal</text>
+          </view>
+          <text class="muted">{{item.confidenceText}}</text>
+        </view>
+        <view wx:if="{{item.analysisItems.length}}" class="calorie-list">
+          <view wx:for="{{item.analysisItems}}" wx:key="label" class="calorie-item">
+            <text>{{item.label}} · {{item.portion}}</text>
+            <text>{{item.calories}} kcal</text>
+          </view>
+        </view>
+        <view wx:if="{{item.canSaveShare || item.canGenerateShare}}" class="photo-actions">
+          <button wx:if="{{item.canSaveShare}}" class="button primary compact" data-id="{{item.id}}" bindtap="saveSharePhoto">存到相册</button>
+          <button wx:else class="button ghost compact" data-id="{{item.id}}" bindtap="generateSharePhoto">{{item.generateShareText}}</button>
+        </view>
+        <button wx:if="{{item.analysisStatus === 'failed'}}" class="button ghost" data-id="{{item.id}}" bindtap="retryPhoto">再估一次</button>
+      </view>
+    </view>
+
+    <view class="bottom-tabs">
+      <button class="bottom-tab {{showWife ? 'active' : ''}}" data-tab="wife" bindtap="switchTab">
+        <image class="tab-icon" src="/assets/icons/bowl{{showWife ? '-' + accent : '-soft'}}.svg"></image>
+        <text>点菜</text>
+      </button>
+      <button class="bottom-tab {{showHusband ? 'active' : ''}}" data-tab="husband" bindtap="switchTab">
+        <image class="tab-icon" src="/assets/icons/pot{{showHusband ? '-' + accent : '-soft'}}.svg"></image>
+        <text>厨房</text>
+      </button>
+      <button class="bottom-tab {{showMenu ? 'active' : ''}}" data-tab="menu" bindtap="switchTab">
+        <image class="tab-icon" src="/assets/icons/book{{showMenu ? '-' + accent : '-soft'}}.svg"></image>
+        <text>菜单</text>
+      </button>
+    </view>
+
+    <view wx:if="{{mealSettingsOpen}}" class="settings-mask" bindtap="closeMealSettings">
+      <view class="meal-settings-card" catchtap="noop">
+        <view class="meal-settings-head">
+          <view class="section-title">我们家</view>
+          <button class="sheet-close" aria-label="关闭" bindtap="closeMealSettings">
+            <image class="icon small" src="/assets/icons/close.svg"></image>
+          </button>
+        </view>
+        <view class="settings-row">
+          <view class="settings-label">
+            <view class="role-dot"></view>
+            <view>
+              <view class="order-name">我在家里是</view>
+              <view class="subtitle">{{roleLabel}}</view>
+            </view>
+          </view>
+          <button class="button ghost compact" bindtap="openIdentityPicker">换</button>
+        </view>
+        <view class="settings-row">
+          <view class="settings-label">
+            <image class="icon small" src="/assets/icons/bowl.svg"></image>
+            <text class="order-name">平时吃哪几顿</text>
+          </view>
+          <view class="meal-settings-options">
+            <button
+              wx:for="{{preferredMealOptions}}"
+              wx:key="key"
+              class="meal-square setting-square {{item.selected ? 'selected' : ''}}"
+              data-meal="{{item.key}}"
+              bindtap="togglePreferredMeal"
+            >{{item.shortLabel}}</button>
+          </view>
+        </view>
+        <view class="settings-row">
+          <view class="settings-label">
+            <image class="icon small" src="/assets/icons/image.svg"></image>
+            <text class="order-name">封面照片</text>
+          </view>
+          <button class="button ghost compact" bindtap="changeHouseholdCover">{{coverActionText}}</button>
+        </view>
+        <view class="settings-row">
+          <view class="settings-label">
+            <image class="icon small" src="/assets/icons/users.svg"></image>
+            <view>
+              <view class="order-name">拉另一半进来</view>
+              <view class="subtitle">卡片 7 天内有效</view>
+            </view>
+          </view>
+          <button class="button ghost compact" open-type="share" disabled="{{!inviteReady}}">{{inviteReady ? '发邀请' : '准备中'}}</button>
+        </view>
+        <view class="settings-row">
+          <view class="settings-label">
+            <image class="icon small" src="/assets/icons/swap.svg"></image>
+            <view>
+              <view class="order-name">换个家</view>
+              <view class="subtitle">现在在：{{householdName}}</view>
+            </view>
+          </view>
+          <button class="button ghost compact" bindtap="leaveHousehold">换</button>
+        </view>
+        <button class="privacy-contract-link" bindtap="openPrivacyContract">隐私保护指引</button>
+      </view>
+    </view>
+
+    <view wx:if="{{recipeVersionOpen}}" class="settings-mask" bindtap="closeRecipeVersions">
+      <view class="meal-settings-card version-card" catchtap="noop">
+        <view class="meal-settings-head">
+          <view>
+            <view class="section-title">「{{recipeVersionQuery}}」选哪种做法</view>
+            <view class="subtitle">{{recipeVersionChoices.length > 1 ? '这批有 ' + recipeVersionChoices.length + ' 种，点开看完整做法' : '这批只找到一种，不合适就换一批'}}</view>
+          </view>
+          <button class="sheet-close" aria-label="关闭" bindtap="closeRecipeVersions">
+            <image class="icon small" src="/assets/icons/close.svg"></image>
+          </button>
+        </view>
+        <scroll-view class="version-scroll" scroll-y="true">
+          <view
+            wx:for="{{recipeVersionChoices}}"
+            wx:key="index"
+            class="version-option {{item.index === recipeVersionIndex ? 'selected' : ''}}"
+          >
+            <button class="version-summary" data-index="{{item.index}}" bindtap="chooseRecipeVersion">
+              <view class="version-summary-text">
+                <text class="identity-title">{{item.name}}</text>
+                <text class="subtitle">{{item.meta}}</text>
+              </view>
+              <view class="version-radio"></view>
+            </button>
+            <view wx:if="{{item.index === recipeVersionIndex}}" class="version-detail">
+              <view wx:if="{{item.ingredients.length}}" class="mini-label">原料</view>
+              <view wx:if="{{item.ingredients.length}}" class="ingredient-tags">
+                <text class="ingredient-tag" wx:for="{{item.ingredients}}" wx:for-item="ingredient" wx:key="*this">{{ingredient}}</text>
+              </view>
+              <view class="mini-label version-steps-label">做法</view>
+              <view wx:for="{{item.steps}}" wx:for-item="step" wx:key="index" class="step-card">
+                <view class="step-index">{{step.index}}</view>
+                <view class="step-body"><view class="step-text">{{step.text}}</view></view>
+              </view>
+              <view wx:if="{{!item.steps.length}}" class="subtitle">这份菜谱没写步骤，加进来后可以在菜单里补</view>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="version-actions">
+          <button class="button ghost version-more" loading="{{recipeVersionRefreshing}}" disabled="{{recipeVersionRefreshing}}" bindtap="refreshRecipeVersions">换一批</button>
+          <button class="button primary version-confirm" disabled="{{recipeVersionRefreshing}}" bindtap="confirmRecipeVersion">就加这种</button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{identityPickerOpen}}" class="settings-mask identity-mask" bindtap="closeIdentityPicker">
+      <view class="meal-settings-card identity-card" catchtap="noop">
+        <view class="section-title">你在{{householdName}}是？</view>
+        <view class="subtitle">先打开你这一边，之后在「我们家」里能改。</view>
+        <button class="identity-option orderer {{role === 'wife' ? 'selected' : ''}}" data-role="wife" bindtap="chooseRole">
+          <view class="identity-icon"><image class="icon" src="/assets/icons/bowl-rose.svg"></image></view>
+          <view class="identity-copy">
+            <text class="identity-title">我点菜</text>
+            <text class="subtitle">想吃什么我来定</text>
+          </view>
+        </button>
+        <button class="identity-option cook {{role === 'husband' ? 'selected' : ''}}" data-role="husband" bindtap="chooseRole">
+          <view class="identity-icon"><image class="icon" src="/assets/icons/pot-brand.svg"></image></view>
+          <view class="identity-copy">
+            <text class="identity-title">我做饭</text>
+            <text class="subtitle">看菜单、买菜、开火</text>
+          </view>
+        </button>
+      </view>
+    </view>
+
+    <view wx:if="{{calendarOpen}}" class="settings-mask calendar-mask" bindtap="closeCalendar">
+      <view class="calendar-card" catchtap="noop">
+        <view class="calendar-head">
+          <view>
+            <view class="section-title">翻翻以前吃了啥</view>
+            <view class="subtitle">有小圆点的那天有记录</view>
+          </view>
+          <button class="sheet-close" aria-label="关闭" bindtap="closeCalendar">
+            <image class="icon small" src="/assets/icons/close.svg"></image>
+          </button>
+        </view>
+        <view class="calendar-month-row">
+          <button class="calendar-month-btn" aria-label="上个月" data-months="-1" bindtap="shiftCalendarMonth">‹</button>
+          <view class="calendar-month-title">{{calendarTitle}}</view>
+          <button class="calendar-month-btn" aria-label="下个月" data-months="1" bindtap="shiftCalendarMonth">›</button>
+        </view>
+        <view class="calendar-week-row">
+          <text wx:for="{{calendarWeekdays}}" wx:key="*this" class="calendar-weekday">{{item}}</text>
+        </view>
+        <view class="calendar-grid">
+          <view wx:for="{{calendarWeeks}}" wx:key="id" wx:for-item="week" class="calendar-week">
+            <view
+              wx:for="{{week.days}}"
+              wx:key="id"
+              wx:for-item="day"
+              class="calendar-day {{day.enabled ? '' : 'blank'}} {{day.hasRecord ? 'has-record' : ''}} {{day.selected ? 'selected' : ''}} {{day.today ? 'today' : ''}}"
+              data-key="{{day.key}}"
+              bindtap="selectCalendarDate"
+            >
+              <text>{{day.label}}</text>
+              <view wx:if="{{day.hasRecord}}" class="calendar-record-dot"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{menuOpen}}" class="menu-mask" bindtap="closeMenuSheet">
+      <view class="menu-sheet" catchtap="noop">
+        <view class="menu-sheet-head">
+          <view>
+            <view class="section-title">{{activeMealLabel}}吃什么</view>
+          </view>
+          <button class="sheet-close" aria-label="关闭" bindtap="closeMenuSheet">
+            <image class="icon small" src="/assets/icons/close.svg"></image>
+          </button>
+        </view>
+        <view class="menu-filter-row">
+          <button
+            wx:for="{{menuMealFilterOptions}}"
+            wx:key="key"
+            class="menu-filter-chip {{item.selected ? 'selected' : ''}}"
+            data-meal="{{item.key}}"
+            bindtap="setMenuMealFilter"
+          >{{item.label}}</button>
+        </view>
+        <scroll-view class="menu-list" scroll-y="true">
+          <view wx:if="{{!menuDishes.length}}" class="note-line">这里还没有菜，去「菜单」页加几道吧。</view>
+          <view class="menu-card-grid">
+            <button
+              wx:for="{{menuDishes}}"
+              wx:key="id"
+              class="menu-card {{item.selected ? 'selected' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="addDishFromMenu"
+            >
+              <image class="menu-card-image" src="{{item.imageSrc}}" mode="aspectFill" lazy-load="{{true}}"></image>
+              <view class="menu-card-body">
+                <view class="menu-card-title">{{item.name}}</view>
+                <view class="meta-row">
+                  <view class="meta-item"><image class="icon tiny" src="/assets/icons/clock-soft.svg"></image><text>{{item.minutes}} 分钟</text></view>
+                  <text>{{item.category}}</text>
+                </view>
+              </view>
+              <view class="menu-card-check" aria-label="{{item.selected ? '已点' : '点这道'}}">
+                <image class="icon small" src="/assets/icons/{{item.selected ? 'check-white' : 'plus-' + accent}}.svg"></image>
+              </view>
+            </button>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
+
+    <view wx:if="{{detailOpen}}" class="detail-mask" bindtap="closeDishDetail">
+      <view class="dish-detail-sheet" catchtap="noop">
+        <scroll-view class="detail-scroll" scroll-y="true">
+          <view class="detail-hero">
+            <image class="detail-hero-image" src="{{detailDish.imageSrc}}" mode="aspectFill"></image>
+            <button class="sheet-close detail-close" aria-label="关闭" bindtap="closeDishDetail">
+              <image class="icon small" src="/assets/icons/close.svg"></image>
+            </button>
+          </view>
+          <view class="detail-content">
+            <view class="detail-title-row">
+              <view class="detail-title-main">
+                <view class="detail-name">{{detailDish.name}}</view>
+                <view class="meta-row">
+                  <view class="meta-item"><image class="icon tiny" src="/assets/icons/clock-soft.svg"></image><text>{{detailDish.meta}}</text></view>
+                  <text>{{detailDish.category}}</text>
+                </view>
+              </view>
+              <view wx:if="{{detailDish.canEditMeals}}" class="detail-meal-inline">
+                <button
+                  wx:for="{{detailDish.mealOptions}}"
+                  wx:key="key"
+                  class="meal-square {{item.selected ? 'selected' : ''}}"
+                  data-meal="{{item.key}}"
+                  bindtap="toggleDishMeal"
+                >{{item.shortLabel}}</button>
+              </view>
+            </view>
+            <view class="detail-note">{{detailDish.note}}</view>
+
+            <view class="detail-section">
+              <view class="mini-label">原料</view>
+              <view class="ingredient-tags">
+                <text class="ingredient-tag" wx:for="{{detailDish.ingredients}}" wx:key="text">{{item.text}}</text>
+              </view>
+            </view>
+
+            <view class="detail-section">
+              <view class="mini-label">{{detailDish.guideLabel}}</view>
+              <view wx:if="{{detailRecipeLoading}}" class="detail-refresh-note">在补步骤图…</view>
+              <button
+                wx:elif="{{detailDish.canRefreshImages}}"
+                class="text-link"
+                data-id="{{detailDish.id}}"
+                bindtap="refreshDishRecipeByTap"
+              >补上步骤图</button>
+              <view wx:for="{{detailDish.steps}}" wx:key="index" class="step-card">
+                <view class="step-index">{{item.index}}</view>
+                <view class="step-body">
+                  <image wx:if="{{item.imageSrc}}" class="step-image" src="{{item.imageSrc}}" mode="widthFix" lazy-load="{{true}}"></image>
+                  <view class="step-text">{{item.text}}</view>
+                </view>
+              </view>
+            </view>
+
+            <button wx:if="{{detailDish.sourceUrl}}" class="text-link detail-source" data-url="{{detailDish.sourceUrl}}" bindtap="copyRecipeSource">复制下厨房链接</button>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
+  </block>
+</view>

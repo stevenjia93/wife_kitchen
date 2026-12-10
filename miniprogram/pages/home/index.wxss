@@ -1,0 +1,1743 @@
+.page {
+  padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
+}
+
+/* 点菜的一方用玫瑰红做操作色，做饭的一方保持钴蓝；图标的 -rose / -brand 文件跟着换。 */
+.accent-rose {
+  --brand: #b4325a;
+  --brand-soft: #fde6ec;
+}
+
+/* 白色分组块：页面底色偏冷，内容放在白块里，靠留白分区而不是靠线。 */
+.pick-panel,
+.wish-box,
+.order-panel,
+.order-confirmation,
+.menu-manager,
+.menu-library,
+.shopping-group {
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* ---------- 顶部：家名 + 可选的家庭照片 ---------- */
+
+.topbar {
+  position: relative;
+  overflow: hidden;
+  padding: 20rpx 0 12rpx;
+}
+
+.family-hero {
+  display: flex;
+  align-items: flex-end;
+}
+
+.family-hero.has-cover {
+  height: 300rpx;
+  margin: 0 -32rpx;
+  padding: 0 32rpx 24rpx;
+}
+
+.family-cover,
+.family-cover-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.family-cover-shade {
+  background: linear-gradient(180deg, rgba(23, 31, 48, 0) 40%, rgba(23, 31, 48, 0.62) 100%);
+}
+
+.brand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.brand-copy {
+  min-width: 0;
+}
+
+.title {
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.has-cover .title,
+.has-cover .brand .subtitle {
+  color: #ffffff;
+}
+
+.topbar-settings {
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2rpx 10rpx rgba(23, 31, 48, 0.08);
+}
+
+/* ---------- 登录 / 选家 ---------- */
+
+.gate {
+  padding: 48rpx 0;
+}
+
+.gate-title {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.gate-copy {
+  margin-top: 12rpx;
+  color: var(--ink-soft);
+  font-size: 26rpx;
+}
+
+.household-list {
+  margin-top: 24rpx;
+  padding: 0 28rpx;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.household-option {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.household-option:last-child {
+  border-bottom: 0;
+}
+
+.household-enter {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 28rpx 0;
+}
+
+.household-name {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.household-role {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+}
+
+.household-delete {
+  min-height: 88rpx;
+  color: var(--danger);
+  font-size: 24rpx;
+  padding: 0 0 0 24rpx;
+}
+
+.create-household-copy {
+  margin-top: 48rpx;
+}
+
+/* 输入框：浅灰胶囊，和按钮同一个形状。 */
+.gate-input,
+.wish-input,
+.recipe-input {
+  box-sizing: border-box;
+  height: 88rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+  font-size: 28rpx;
+  padding: 0 28rpx;
+}
+
+.gate-input {
+  margin: 16rpx 0 24rpx;
+  background: var(--surface);
+}
+
+.invite-hint {
+  margin-top: 24rpx;
+}
+
+.privacy-contract-link {
+  display: block;
+  margin: 40rpx auto 0;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  text-align: center;
+  text-decoration: underline;
+}
+
+/* ---------- 日期 ---------- */
+
+.date-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 12rpx 0 8rpx;
+}
+
+.date-copy {
+  min-width: 0;
+}
+
+.date-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.date-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4rpx;
+}
+
+.date-btn {
+  min-width: 72rpx;
+  height: 88rpx;
+  color: var(--ink);
+  font-size: 36rpx;
+  line-height: 88rpx;
+  text-align: center;
+}
+
+.date-btn.today {
+  min-width: 0;
+  height: 56rpx;
+  border-radius: 28rpx;
+  background: var(--surface-2);
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 56rpx;
+  padding: 0 20rpx;
+}
+
+.calendar-trigger {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- 点菜：餐次分段 ---------- */
+
+.meal-tabs {
+  display: flex;
+  gap: 6rpx;
+  margin-top: 16rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+}
+
+.meal-tab {
+  display: flex;
+  flex: 1;
+  height: 80rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  border-radius: 999rpx;
+  color: var(--ink-soft);
+  transition: background-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.meal-tab-label {
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.meal-tab-note {
+  font-size: 22rpx;
+}
+
+.meal-tab-count {
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: var(--rule);
+  color: var(--ink);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 32rpx;
+  text-align: center;
+}
+
+/* 还没点的那顿：一个蛋黄小点，不用再写「待定」两个字。 */
+.meal-tab-todo {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--yolk);
+}
+
+.meal-tab.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2rpx 8rpx rgba(23, 31, 48, 0.1);
+}
+
+.meal-tab.active .meal-tab-label {
+  font-weight: 600;
+}
+
+.meal-tab.active .meal-tab-count {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.meal-tab.skipped .meal-tab-label,
+.meal-tab.elapsed .meal-tab-label {
+  text-decoration: line-through;
+}
+
+.pick-panel {
+  margin-top: 20rpx;
+  padding: 8rpx 28rpx 12rpx;
+}
+
+.active-picks {
+  padding-top: 8rpx;
+}
+
+.active-pick {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.pick-thumb {
+  width: 104rpx;
+  height: 104rpx;
+  flex: none;
+  border-radius: 16rpx;
+  background: var(--surface-2);
+}
+
+.wish-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--yolk-soft);
+}
+
+.pick-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.order-name {
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pick-copy .meta-row {
+  flex-wrap: nowrap;
+  margin-top: 4rpx;
+}
+
+.meta-ellipsis {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wish-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: var(--yolk-soft);
+  color: var(--yolk-ink);
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.wish-pick-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.wish-pick-actions .ghost {
+  color: var(--brand);
+}
+
+.wish-cover {
+  display: block;
+  width: 100%;
+  height: 280rpx;
+  margin-top: 16rpx;
+  border-radius: 16rpx;
+  background: var(--surface-2);
+}
+
+.remove-btn {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  margin-right: -20rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.pick-empty {
+  padding: 36rpx 0 8rpx;
+  color: var(--ink-soft);
+  font-size: 30rpx;
+}
+
+.pick-actions {
+  display: flex;
+  gap: 16rpx;
+  padding-top: 24rpx;
+}
+
+.pick-actions .button {
+  flex: 1;
+}
+
+.pick-secondary {
+  display: flex;
+  justify-content: center;
+}
+
+.pick-secondary .text-link {
+  color: var(--ink-soft);
+}
+
+.wish-box {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.wish-box .section-title {
+  font-size: 30rpx;
+}
+
+.wish-row,
+.recipe-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+
+.wish-input,
+.recipe-input {
+  flex: 1;
+  min-width: 0;
+}
+
+button.wish-btn,
+button.recipe-btn {
+  flex: none;
+  width: auto;
+}
+
+/* ---------- 点好的菜：每顿一眼看完，点一行跳回那顿 ---------- */
+
+.order-panel {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.order-panel .section-title {
+  font-size: 30rpx;
+}
+
+.meal-summary {
+  margin: 8rpx 0 24rpx;
+}
+
+.meal-summary-row {
+  display: flex;
+  min-height: 104rpx;
+  align-items: center;
+  gap: 14rpx;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.meal-summary-row:last-child {
+  border-bottom: 0;
+}
+
+.meal-summary-name {
+  color: var(--ink-soft);
+  font-size: 28rpx;
+}
+
+.meal-summary-row.current .meal-summary-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.summary-thumbs {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.summary-thumb {
+  width: 64rpx;
+  height: 64rpx;
+  box-sizing: border-box;
+  border: 4rpx solid var(--surface);
+  border-radius: 16rpx;
+  background: var(--surface-2);
+  margin-left: -18rpx;
+}
+
+.summary-thumb:first-child {
+  margin-left: 0;
+}
+
+.summary-more {
+  margin-left: 8rpx;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.summary-count {
+  min-width: 64rpx;
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.summary-state {
+  margin-left: auto;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 22rpx;
+}
+
+.summary-state.todo {
+  background: var(--yolk-soft);
+  color: var(--yolk-ink);
+  font-weight: 500;
+}
+
+.submit-btn {
+  min-height: 96rpx;
+  font-size: 30rpx;
+}
+
+/* ---------- 下单之后 ---------- */
+
+.order-confirmation {
+  margin-top: 20rpx;
+  padding: 48rpx 28rpx 16rpx;
+  text-align: center;
+}
+
+.confirmation-title {
+  color: var(--brand);
+  font-size: 60rpx;
+  font-weight: 700;
+  transform: rotate(-2deg);
+}
+
+.confirmation-meals {
+  margin: 32rpx 0 24rpx;
+  text-align: left;
+}
+
+.confirmation-meal {
+  display: flex;
+  align-items: baseline;
+  gap: 24rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.confirmation-meal-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--ink-soft);
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.confirmation-dishes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 24rpx;
+  font-size: 28rpx;
+}
+
+.wish-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  color: var(--yolk-ink);
+}
+
+/* The cook on the order tab: says whose order this is before he picks anything. */
+.side-note {
+  margin: 4rpx 0 20rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 20rpx;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.notify-result {
+  margin-bottom: 28rpx;
+  color: var(--ink-soft);
+  font-size: 26rpx;
+}
+
+.confirmation-primary {
+  margin-bottom: 8rpx;
+}
+
+/* ---------- 厨房 ---------- */
+
+.notify-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+}
+
+.notify-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.notify-card .ghost {
+  box-shadow: inset 0 0 0 2rpx var(--brand);
+  color: var(--brand);
+}
+
+.cook-panel,
+.shopping-panel,
+.photo-panel {
+  padding-top: 36rpx;
+}
+
+.menu-manager,
+.menu-library {
+  margin-top: 20rpx;
+  padding: 28rpx;
+}
+
+.photo-panel {
+  margin-top: 16rpx;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-bottom: 12rpx;
+}
+
+.panel-actions {
+  flex: none;
+}
+
+.cook-meal {
+  padding-top: 24rpx;
+}
+
+.meal-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.meal-summary-head .muted,
+.meal-summary-head .count-badge {
+  margin-left: auto;
+}
+
+.meal-summary-label {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.cook-meal.off .meal-summary-label {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.cook-card-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20rpx;
+  padding-top: 16rpx;
+}
+
+.cook-card.visual-card {
+  width: calc(50% - 10rpx);
+  overflow: hidden;
+  border-radius: 20rpx;
+  background: var(--surface);
+  box-shadow: 0 2rpx 12rpx rgba(23, 31, 48, 0.06);
+}
+
+.cook-card.visual-card:last-child:nth-child(odd) {
+  width: 100%;
+}
+
+.cook-cover {
+  display: block;
+  width: 100%;
+  height: 220rpx;
+  background: var(--surface-2);
+}
+
+.cook-card.visual-card:last-child:nth-child(odd) .cook-cover {
+  height: 300rpx;
+}
+
+.cook-caption {
+  padding: 14rpx 18rpx 18rpx;
+}
+
+.cook-title {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.cook-card.wish {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: var(--surface);
+  box-shadow: 0 2rpx 12rpx rgba(23, 31, 48, 0.06);
+}
+
+.wish-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.wish-status {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+}
+
+.wish-card-title {
+  margin-top: 14rpx;
+  font-size: 32rpx;
+}
+
+.wish-proof {
+  margin-top: 12rpx;
+}
+
+.cook-card.wish .share-progress-track {
+  margin-top: 20rpx;
+}
+
+.mini-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-top: 16rpx;
+  font-size: 26rpx;
+}
+
+.mini-label {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.wish-step-row {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 6rpx;
+}
+
+.wish-step-index {
+  flex: none;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.wish-step-text {
+  flex: 1;
+}
+
+.wish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 20rpx;
+}
+
+.wish-actions .more {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.shopping-group {
+  margin-top: 16rpx;
+  padding: 20rpx 28rpx 4rpx;
+}
+
+.shopping-group-title {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+  font-weight: 600;
+  padding-bottom: 4rpx;
+}
+
+.shopping-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.shopping-item:last-child {
+  border-bottom: 0;
+}
+
+.shopping-box {
+  display: flex;
+  width: 44rpx;
+  height: 44rpx;
+  box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 3rpx solid var(--rule);
+  border-radius: 12rpx;
+}
+
+.shopping-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.amount {
+  flex: none;
+  font-size: 28rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.shopping-item.checked .order-name,
+.shopping-item.checked .amount {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.shopping-item.checked .shopping-box {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+/* ---------- 菜单管理 ---------- */
+
+.managed-dish {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.managed-dish:last-child {
+  border-bottom: 0;
+}
+
+.managed-thumb {
+  width: 112rpx;
+  height: 112rpx;
+  flex: none;
+  border-radius: 16rpx;
+  background: var(--surface-2);
+}
+
+.managed-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.meal-chars {
+  color: var(--brand);
+  font-weight: 500;
+}
+
+.managed-ingredients {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-menu-btn {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-right: -20rpx;
+}
+
+/* ---------- 饭后照片 ---------- */
+
+.upload-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.upload-card[disabled] {
+  opacity: 0.5;
+}
+
+.upload-icon {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+}
+
+.upload-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.upload-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.photo-card {
+  margin-top: 24rpx;
+  padding: 16rpx 16rpx 24rpx;
+  border-radius: 8rpx;
+  background: var(--surface);
+  box-shadow: 0 4rpx 16rpx rgba(23, 31, 48, 0.08);
+  transform: rotate(-0.6deg);
+}
+
+.meal-photo-frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.meal-photo-image {
+  display: block;
+  width: 100%;
+}
+
+.meal-photo-image.contain {
+  background: var(--surface-2);
+}
+
+.meal-photo {
+  display: block;
+  width: 100%;
+  height: 720rpx;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.photo-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  font-size: 26rpx;
+}
+
+.photo-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-top: 16rpx;
+}
+
+.loading-line {
+  margin-top: 12rpx;
+  color: var(--ink);
+  font-size: 26rpx;
+}
+
+.photo-failure {
+  margin-top: 12rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 16rpx;
+  background: #fbeae6;
+  color: var(--danger);
+  font-size: 26rpx;
+  line-height: 1.45;
+}
+
+.share-progress-title {
+  line-height: 1.4;
+}
+
+.share-progress-meta {
+  margin-top: 4rpx;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+}
+
+.share-progress-track {
+  height: 6rpx;
+  margin-top: 14rpx;
+  overflow: hidden;
+  border-radius: 3rpx;
+  background: var(--surface-2);
+}
+
+.share-progress-bar {
+  width: 42%;
+  height: 100%;
+  background: var(--brand);
+  animation: share-progress 1.7s ease-in-out infinite;
+}
+
+@keyframes share-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(340%); }
+}
+
+.calorie-box {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+
+.calorie-number {
+  color: var(--brand);
+  font-size: 64rpx;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.calorie-unit {
+  margin-left: 8rpx;
+  color: var(--ink-soft);
+  font-size: 24rpx;
+}
+
+.calorie-list {
+  margin-top: 12rpx;
+  border-top: 2rpx solid var(--rule);
+}
+
+.calorie-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 10rpx 0;
+  font-size: 24rpx;
+}
+
+.photo-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16rpx;
+}
+
+/* ---------- 底部导航 ---------- */
+
+.bottom-tabs {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  border-top: 2rpx solid var(--rule);
+  background: var(--surface);
+  padding: 8rpx 32rpx calc(8rpx + env(safe-area-inset-bottom));
+}
+
+.bottom-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  padding: 10rpx 0 6rpx;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  text-align: center;
+}
+
+.tab-icon {
+  width: 48rpx;
+  height: 48rpx;
+}
+
+.bottom-tab.active {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* ---------- 弹层通用 ---------- */
+
+.settings-mask,
+.menu-mask,
+.detail-mask {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(23, 31, 48, 0.42);
+  animation: mask-in 160ms ease-out;
+}
+
+.meal-settings-card,
+.menu-sheet,
+.dish-detail-sheet,
+.calendar-card {
+  animation: sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(48rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-mask,
+  .menu-mask,
+  .detail-mask,
+  .meal-settings-card,
+  .menu-sheet,
+  .dish-detail-sheet,
+  .calendar-card {
+    animation: none;
+  }
+}
+
+.calendar-mask {
+  align-items: center;
+  justify-content: center;
+}
+
+.meal-settings-card,
+.menu-sheet,
+.dish-detail-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 32rpx 32rpx 0 0;
+  background: var(--surface);
+}
+
+.meal-settings-card {
+  padding: 28rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.meal-settings-head,
+.menu-sheet-head,
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 12rpx;
+}
+
+.calendar-head {
+  align-items: flex-start;
+}
+
+.sheet-close {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-row {
+  display: flex;
+  min-height: 112rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 16rpx 0;
+  border-top: 2rpx solid var(--rule);
+}
+
+.settings-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.role-dot {
+  width: 24rpx;
+  height: 24rpx;
+  flex: none;
+  margin: 0 10rpx;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.cook-confirm {
+  margin: 8rpx 0 16rpx;
+}
+
+.version-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  max-height: 88vh;
+}
+
+.version-scroll {
+  max-height: 62vh;
+}
+
+.version-option {
+  margin-bottom: 16rpx;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.version-option.selected {
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 4rpx var(--brand);
+}
+
+button.version-summary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 24rpx 28rpx;
+  background: transparent;
+  text-align: left;
+}
+
+.version-summary-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.version-radio {
+  width: 32rpx;
+  height: 32rpx;
+  flex: none;
+  box-sizing: border-box;
+  border: 4rpx solid var(--rule);
+  border-radius: 50%;
+}
+
+.version-option.selected .version-radio {
+  border: 10rpx solid var(--brand);
+}
+
+.version-detail {
+  padding: 0 28rpx 12rpx;
+}
+
+.version-steps-label {
+  margin-top: 24rpx;
+}
+
+.version-detail .step-card:last-child {
+  border-bottom: 0;
+}
+
+.version-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.version-actions .version-more {
+  flex: 1;
+}
+
+.version-actions .version-confirm {
+  flex: 2;
+}
+
+.identity-mask {
+  z-index: 50;
+}
+
+.identity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.identity-card .subtitle {
+  margin-bottom: 8rpx;
+}
+
+button.identity-option {
+  display: flex;
+  width: 100%;
+  min-height: 136rpx;
+  align-items: center;
+  gap: 24rpx;
+  padding: 20rpx 28rpx;
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.identity-option.orderer {
+  background: #fde6ec;
+}
+
+.identity-option.cook {
+  background: #dfecff;
+}
+
+.identity-option.orderer.selected {
+  box-shadow: inset 0 0 0 4rpx #b4325a;
+}
+
+.identity-option.cook.selected {
+  box-shadow: inset 0 0 0 4rpx #204daf;
+}
+
+.identity-icon {
+  display: flex;
+  width: 88rpx;
+  height: 88rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.identity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.identity-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.identity-option.orderer .identity-title {
+  color: #b4325a;
+}
+
+.identity-option.cook .identity-title {
+  color: #204daf;
+}
+
+.meal-settings-options,
+.detail-meal-inline {
+  display: flex;
+  flex: none;
+  gap: 12rpx;
+}
+
+.meal-square {
+  display: flex;
+  box-sizing: border-box;
+  width: 72rpx;
+  min-width: 72rpx;
+  max-width: 72rpx;
+  height: 72rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 26rpx;
+  font-weight: 500;
+  text-align: center;
+}
+
+.meal-square.selected {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+/* ---------- 日历 ---------- */
+
+.calendar-card {
+  box-sizing: border-box;
+  width: 680rpx;
+  border-radius: 32rpx;
+  background: var(--surface);
+  padding: 28rpx;
+}
+
+.calendar-month-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rpx 0 16rpx;
+}
+
+.calendar-month-btn {
+  width: 88rpx;
+  height: 88rpx;
+  font-size: 36rpx;
+  line-height: 88rpx;
+  text-align: center;
+}
+
+.calendar-month-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.calendar-week-row {
+  display: flex;
+  padding-bottom: 8rpx;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.calendar-weekday {
+  flex: 1;
+  color: var(--ink-soft);
+  font-size: 22rpx;
+  text-align: center;
+}
+
+.calendar-grid {
+  padding-top: 8rpx;
+}
+
+.calendar-week {
+  display: flex;
+  width: 100%;
+}
+
+.calendar-day {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  width: 0;
+  height: 76rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 26rpx;
+}
+
+.calendar-day.blank {
+  visibility: hidden;
+}
+
+.calendar-day.today {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.calendar-day text {
+  width: 60rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  text-align: center;
+  border-radius: 50%;
+}
+
+.calendar-day.selected text {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.calendar-record-dot {
+  position: absolute;
+  bottom: 4rpx;
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+/* ---------- 选菜弹层 ---------- */
+
+.menu-sheet {
+  max-height: 82vh;
+  padding: 28rpx 32rpx calc(28rpx + env(safe-area-inset-bottom));
+}
+
+.menu-filter-row {
+  display: flex;
+  gap: 12rpx;
+  padding-bottom: 16rpx;
+}
+
+.menu-filter-chip {
+  height: 60rpx;
+  padding: 0 24rpx;
+  border-radius: 30rpx;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 26rpx;
+  line-height: 60rpx;
+}
+
+.menu-filter-chip.selected {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.menu-list {
+  max-height: 62vh;
+}
+
+.menu-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 20rpx;
+  padding: 16rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.menu-card-image {
+  width: 112rpx;
+  height: 112rpx;
+  flex: none;
+  border-radius: 16rpx;
+  background: var(--surface-2);
+}
+
+.menu-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-card-title {
+  font-size: 30rpx;
+  font-weight: 500;
+}
+
+.menu-card-check {
+  display: flex;
+  width: 64rpx;
+  height: 64rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  transition: background-color 160ms ease-out;
+}
+
+.menu-card.selected .menu-card-check {
+  background: var(--brand);
+}
+
+/* ---------- 菜的详情 ---------- */
+
+.dish-detail-sheet {
+  max-height: 88vh;
+  overflow: hidden;
+}
+
+.detail-scroll {
+  max-height: 88vh;
+}
+
+.detail-hero {
+  position: relative;
+}
+
+.detail-hero-image {
+  display: block;
+  width: 100%;
+  height: 420rpx;
+  background: var(--surface-2);
+}
+
+.detail-close {
+  position: absolute;
+  top: 20rpx;
+  right: 20rpx;
+  width: 72rpx;
+  height: 72rpx;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.detail-content {
+  padding: 28rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));
+}
+
+.detail-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.detail-title-main {
+  min-width: 0;
+}
+
+.detail-name {
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.detail-note {
+  margin-top: 16rpx;
+  color: var(--ink-soft);
+  font-size: 26rpx;
+}
+
+.detail-section {
+  margin-top: 32rpx;
+}
+
+.ingredient-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+
+.ingredient-tag {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--surface-2);
+  font-size: 26rpx;
+}
+
+.detail-refresh-note {
+  color: var(--ink-soft);
+  font-size: 24rpx;
+}
+
+.step-card {
+  display: flex;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--rule);
+}
+
+.step-index {
+  display: flex;
+  width: 44rpx;
+  height: 44rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.step-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-image {
+  display: block;
+  width: 100%;
+  max-height: 560rpx;
+  margin-bottom: 12rpx;
+  border-radius: 16rpx;
+}
+
+.step-text {
+  font-size: 28rpx;
+  line-height: 1.7;
+}
+
+.detail-source {
+  margin-top: 24rpx;
+}
+
+/* style v2 sizes every button through `button:not([size=mini])`; naming the element keeps these icon buttons round. */
+button.topbar-settings,
+button.detail-close {
+  width: 72rpx;
+}
+
+button.calendar-trigger,
+button.sheet-close,
+button.remove-btn,
+button.calendar-month-btn {
+  width: 88rpx;
+}
